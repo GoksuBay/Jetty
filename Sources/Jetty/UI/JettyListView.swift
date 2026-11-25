@@ -20,19 +20,19 @@ struct JettyInspectorView: View {
                     JettyDetailView(record: record, model: model, path: $path)
                         .jettyCloseButton()
                 }
-                .navigationDestination(for: JettyPayloadRoute.self) { route in
+                .navigationDestination(for: JettyPayloadViewContracts.Route.self) { route in
                     JettyPayloadView(record: route.record, kind: route.kind)
                         .jettyCloseButton()
                 }
-                .navigationDestination(for: JettyHistoryRoute.self) { route in
+                .navigationDestination(for: JettyHistoryViewContracts.Route.self) { route in
                     JettyHistoryView(route: route, model: model, path: $path)
                         .jettyCloseButton()
                 }
-                .navigationDestination(for: JettyModifierRoute.self) { route in
+                .navigationDestination(for: JettyModifierViewContracts.Route.self) { route in
                     JettyModifierView(route: route, model: model)
                         .jettyCloseButton()
                 }
-                .navigationDestination(for: JettySetupRoute.self) { _ in
+                .navigationDestination(for: JettySetupViewContracts.Route.self) { _ in
                     JettySetupView()
                         .jettyCloseButton()
                 }
@@ -67,10 +67,7 @@ private struct JettyCloseButtonModifier: ViewModifier {
     func body(content: Content) -> some View {
         content.toolbar {
             ToolbarItem(placement: .navigationBarTrailing) {
-                Button(action: close) {
-                    Image(systemName: "xmark")
-                }
-                .accessibilityLabel("Close")
+                JettyCloseButton(action: close)
             }
         }
     }
@@ -83,7 +80,8 @@ private extension View {
 }
 
 struct JettyListView: View {
-    @StateObject private var viewModel: JettyListViewModel
+    @ObservedObject var model: JettyInspectorModel
+    @StateObject private var viewModel = JettyListViewModel()
     @Binding var path: NavigationPath
 
     @Environment(\.dismiss) private var dismiss
@@ -91,76 +89,66 @@ struct JettyListView: View {
     @State private var confirmClear = false
 
     init(model: JettyInspectorModel, path: Binding<NavigationPath>) {
-        _viewModel = StateObject(wrappedValue: JettyListViewModel(model: model))
+        self.model = model
         _path = path
+    }
+
+    private var rows: [JettyRecord] {
+        viewModel.rows(in: model.calls)
     }
 
     var body: some View {
         Group {
-            if viewModel.records.isEmpty {
+            if rows.isEmpty {
                 emptyState
             } else {
                 recordList
             }
         }
         .jettyScreen()
-        .navigationTitle("Jetty")
-        .navigationBarTitleDisplayMode(.inline)
+        .jettyNavigationTitle(JettyStrings.Common.jetty)
         .safeAreaInset(edge: .top, spacing: 0) {
             listHeader
         }
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
-                Button {
-                    dismiss()
-                } label: {
-                    Image(systemName: "xmark")
-                }
-                .accessibilityLabel("Close")
+                JettyCloseButton { dismiss() }
             }
             ToolbarItem(placement: .navigationBarTrailing) {
                 Button {
-                    path.append(JettySetupRoute())
+                    path.append(JettySetupViewContracts.Route())
                 } label: {
                     Image(systemName: "gearshape")
                 }
-                .accessibilityLabel("Setup")
+                .accessibilityLabel(JettyStrings.List.setup)
             }
             ToolbarItem(placement: .primaryAction) {
-                Button("Clear") {
+                Button(JettyStrings.List.clear) {
                     confirmClear = true
                 }
-                .disabled(!viewModel.canClear)
+                .disabled(model.records.isEmpty)
             }
         }
-        .alert("Clear requests?", isPresented: $confirmClear) {
-            Button("Clear", role: .destructive) {
-                Jetty.clear()
-            }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("Blocked endpoints and modifiers are cleared too.")
-        }
+        .jettyDestructiveConfirm(
+            JettyStrings.List.clearTitle,
+            message: JettyStrings.List.clearMessage,
+            confirm: JettyStrings.List.clear,
+            isPresented: $confirmClear,
+            action: Jetty.clear
+        )
     }
 
     private var listHeader: some View {
         VStack(spacing: 10) {
-            Picker("Requests", selection: $viewModel.mode) {
-                ForEach(JettyListMode.allCases) { item in
+            Picker(JettyStrings.List.picker, selection: $viewModel.mode) {
+                ForEach(JettyListViewContracts.Mode.allCases) { item in
                     Text(item.title).tag(item)
                 }
             }
             .pickerStyle(.segmented)
-            JettySearchField(prompt: "Method, path, or status", text: $viewModel.query) {
+            JettySearchField(prompt: JettyStrings.List.searchPrompt, text: $viewModel.query) {
                 if !viewModel.query.isEmpty {
-                    Button {
-                        viewModel.query = ""
-                    } label: {
-                        Image(systemName: "xmark.circle.fill")
-                            .foregroundStyle(.tertiary)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Clear search")
+                    JettyClearButton(action: { viewModel.query = "" }, soft: true)
                 }
             }
         }
@@ -170,11 +158,11 @@ struct JettyListView: View {
     private var recordList: some View {
         List {
             Section {
-                ForEach(viewModel.records) { record in
+                ForEach(rows) { record in
                     row(record)
                 }
             } header: {
-                Text(viewModel.sectionTitle)
+                Text(viewModel.sectionTitle(for: rows))
             }
         }
         .listStyle(.insetGrouped)
@@ -189,79 +177,67 @@ struct JettyListView: View {
 
     private func row(_ record: JettyRecord) -> some View {
         HStack(spacing: 12) {
-            Button {
+            JettyPlainButton {
                 path.append(record)
             } label: {
                 HStack(spacing: 12) {
                     methodBadge(record.method)
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(viewModel.mode == .all ? record.url : record.pathText)
-                            .font(viewModel.mode == .all ? .system(size: 13, design: .monospaced) : .subheadline)
-                            .foregroundStyle(.primary)
-                            .lineLimit(viewModel.mode == .all ? 3 : 2)
-                            .multilineTextAlignment(.leading)
-                        meta(record)
+                        JettyRecordTitle(
+                            text: viewModel.mode == .all ? record.url : record.pathText,
+                            monospaced: viewModel.mode == .all,
+                            lineLimit: viewModel.mode == .all ? 3 : 2
+                        )
+                        JettyRecordMeta(record: record, mark: mark(for: record))
                     }
                     Spacer(minLength: 0)
                 }
-                .contentShape(Rectangle())
             }
-            .buttonStyle(.borderless)
             if viewModel.mode == .filtered {
-                Toggle("Allow request", isOn: viewModel.allows(record))
-                    .labelsHidden()
-                    .tint(.green)
+                JettyAllowToggle(isOn: model.allowedBinding(for: record.endpointKey))
             }
         }
         .contextMenu {
             Button {
-                path.append(JettyHistoryRoute(endpointKey: record.endpointKey, title: record.pathText))
+                path.append(JettyHistoryViewContracts.Route(endpointKey: record.endpointKey, title: record.pathText))
             } label: {
-                Label("Request history", systemImage: "clock.arrow.circlepath")
+                Label(JettyStrings.History.title, systemImage: "clock.arrow.circlepath")
             }
             Button {
                 JettyClipboard.copy(JettyCurl.command(for: record))
-                toast.show("cURL copied")
+                toast.show(JettyStrings.Common.curlCopied)
             } label: {
-                Label("Copy cURL", systemImage: "terminal")
+                Label(JettyStrings.Common.copyCurl, systemImage: "terminal")
             }
             Button {
                 JettyClipboard.copy(record.url)
-                toast.show("URL copied")
+                toast.show(JettyStrings.Common.urlCopied)
             } label: {
-                Label("Copy URL", systemImage: "link")
+                Label(JettyStrings.Common.copyURL, systemImage: "link")
             }
             Button {
-                path.append(JettyPayloadRoute(record: record, kind: .request))
+                path.append(JettyPayloadViewContracts.Route(record: record, kind: .request))
             } label: {
-                Label("See Request", systemImage: "arrow.up.document")
+                Label(JettyStrings.Common.seeRequest, systemImage: "arrow.up.document")
             }
             Button {
-                path.append(JettyPayloadRoute(record: record, kind: .response))
+                path.append(JettyPayloadViewContracts.Route(record: record, kind: .response))
             } label: {
-                Label("See Response", systemImage: "arrow.down.document")
+                Label(JettyStrings.Common.seeResponse, systemImage: "arrow.down.document")
             }
         }
+    }
+
+    private func mark(for record: JettyRecord) -> String {
+        let modification = viewModel.mode == .all
+            ? record.modification
+            : model.modifierState(for: record.endpointKey).mark
+        return modification.title.map(JettyStrings.Common.prefixed) ?? ""
     }
 
     private func methodBadge(_ method: String) -> some View {
         let color = JettyAppearance.methodColor(for: method)
         return JettyBadge(title: method, color: color)
             .frame(width: 64)
-    }
-
-    private func meta(_ record: JettyRecord) -> some View {
-        let time = record.date.formatted(date: .omitted, time: .standard)
-        let mark = viewModel.mark(for: record)
-        let rest = record.blocked ? "  ·  \(time)" : "\(mark)  ·  \(record.formattedDuration)  ·  \(time)"
-        return (
-            Text(record.statusText)
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundColor(JettyAppearance.statusColor(for: record))
-            + Text(rest)
-                .font(.caption)
-                .foregroundColor(.secondary)
-        )
-        .lineLimit(1)
     }
 }

@@ -22,6 +22,18 @@ final class JettyModifiers {
         self.defaults = defaults
     }
 
+    func requests() -> [String: JettyRequestOverride] {
+        lock.lock()
+        defer { lock.unlock() }
+        return load(JettyRequestOverride.self, key: requestKey)
+    }
+
+    func responses() -> [String: JettyResponseOverride] {
+        lock.lock()
+        defer { lock.unlock() }
+        return load(JettyResponseOverride.self, key: responseKey)
+    }
+
     func requestOverride(for endpoint: String) -> JettyRequestOverride? {
         lock.lock()
         defer { lock.unlock() }

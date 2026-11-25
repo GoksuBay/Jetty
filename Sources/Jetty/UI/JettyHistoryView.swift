@@ -7,13 +7,8 @@
 
 import SwiftUI
 
-struct JettyHistoryRoute: Hashable {
-    let endpointKey: String
-    let title: String
-}
-
 struct JettyHistoryView: View {
-    let route: JettyHistoryRoute
+    let route: JettyHistoryViewContracts.Route
 
     @ObservedObject var model: JettyInspectorModel
     @Binding var path: NavigationPath
@@ -27,7 +22,7 @@ struct JettyHistoryView: View {
     var body: some View {
         Group {
             if calls.isEmpty {
-                JettyEmptyState(symbol: "clock.arrow.circlepath", title: "No requests yet")
+                JettyEmptyState(symbol: "clock.arrow.circlepath", title: JettyStrings.Common.noRequestsYet)
             } else {
                 List {
                     Section {
@@ -37,37 +32,36 @@ struct JettyHistoryView: View {
                                     Button(role: .destructive) {
                                         model.deleteCall(id: record.id)
                                     } label: {
-                                        Label("Delete", systemImage: "trash")
+                                        Label(JettyStrings.History.delete, systemImage: "trash")
                                     }
                                 }
                         }
                     } header: {
                         Text(route.title)
                     } footer: {
-                        Text("\(calls.count) requests")
+                        Text(JettyStrings.History.requests(calls.count))
                     }
                 }
                 .listStyle(.insetGrouped)
             }
         }
         .jettyScreen()
-        .navigationTitle("Request history")
-        .navigationBarTitleDisplayMode(.inline)
+        .jettyNavigationTitle(JettyStrings.History.title)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                Button("Clear history", role: .destructive) {
+                Button(JettyStrings.History.clear, role: .destructive) {
                     confirmClear = true
                 }
                 .disabled(calls.isEmpty)
             }
         }
-        .alert("Clear history?", isPresented: $confirmClear) {
-            Button("Clear history", role: .destructive) {
-                model.clearHistory(for: route.endpointKey)
-            }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("Calls for this endpoint are removed.")
+        .jettyDestructiveConfirm(
+            JettyStrings.History.clearTitle,
+            message: JettyStrings.History.clearMessage,
+            confirm: JettyStrings.History.clear,
+            isPresented: $confirmClear
+        ) {
+            model.clearHistory(for: route.endpointKey)
         }
         .onChange(of: calls.count) { count in
             if count == 0 {
@@ -77,35 +71,14 @@ struct JettyHistoryView: View {
     }
 
     private func row(_ record: JettyRecord) -> some View {
-        Button {
+        JettyPlainButton {
             path.append(record)
         } label: {
             VStack(alignment: .leading, spacing: 4) {
-                Text(record.url)
-                    .font(.system(size: 13, design: .monospaced))
-                    .foregroundStyle(.primary)
-                    .lineLimit(3)
-                    .multilineTextAlignment(.leading)
-                meta(record)
+                JettyRecordTitle(text: record.url, monospaced: true, lineLimit: 3)
+                JettyRecordMeta(record: record, mark: record.modification.title.map(JettyStrings.Common.prefixed) ?? "")
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .contentShape(Rectangle())
         }
-        .buttonStyle(.borderless)
-    }
-
-    private func meta(_ record: JettyRecord) -> some View {
-        let time = record.date.formatted(date: .omitted, time: .standard)
-        let mark = record.modificationMark.map { "  ·  \($0)" } ?? ""
-        let rest = record.blocked ? "  ·  \(time)" : "\(mark)  ·  \(record.formattedDuration)  ·  \(time)"
-        return (
-            Text(record.statusText)
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundColor(JettyAppearance.statusColor(for: record))
-            + Text(rest)
-                .font(.caption)
-                .foregroundColor(.secondary)
-        )
-        .lineLimit(1)
     }
 }

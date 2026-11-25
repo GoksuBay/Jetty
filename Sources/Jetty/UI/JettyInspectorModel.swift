@@ -6,21 +6,39 @@
 //
 
 import Foundation
+import SwiftUI
+
+struct JettyModifierState: Equatable {
+    var requestEnabled = false
+    var responseDelivers = false
+    var scopedValues: [String] = []
+
+    var mark: JettyModification {
+        if responseDelivers {
+            return .mock
+        }
+        if requestEnabled {
+            return .edited
+        }
+        return .none
+    }
+}
 
 final class JettyInspectorModel: ObservableObject {
     @Published private(set) var calls: [JettyRecord] = []
-    @Published private(set) var gateTick = 0
-    @Published private(set) var modifierTick = 0
+    @Published private(set) var blockedEndpoints: Set<String> = []
+    @Published private(set) var modifiers: [String: JettyModifierState] = [:]
 
     private var observers: [NSObjectProtocol] = []
 
     var records: [JettyRecord] {
-        var seen: Set<String> = []
-        return calls.filter { seen.insert($0.endpointKey).inserted }
+        calls.uniqueByEndpoint()
     }
 
     init() {
         calls = JettyStore.shared.calls()
+        blockedEndpoints = JettyGate.shared.endpoints()
+        modifiers = Self.currentModifiers()
         let center = NotificationCenter.default
         observers.append(center.addObserver(
             forName: JettyNotification.recordsDidChange,
@@ -34,14 +52,14 @@ final class JettyInspectorModel: ObservableObject {
             object: nil,
             queue: .main
         ) { [weak self] _ in
-            self?.gateTick += 1
+            self?.blockedEndpoints = JettyGate.shared.endpoints()
         })
         observers.append(center.addObserver(
             forName: JettyNotification.modifiersDidChange,
             object: nil,
             queue: .main
         ) { [weak self] _ in
-            self?.modifierTick += 1
+            self?.modifiers = Self.currentModifiers()
         })
     }
 
@@ -63,37 +81,35 @@ final class JettyInspectorModel: ObservableObject {
     }
 
     func isAllowed(_ endpoint: String) -> Bool {
-        !JettyGate.shared.isBlocked(endpoint)
+        !blockedEndpoints.contains(endpoint)
     }
 
     func setAllowed(_ allowed: Bool, endpoint: String) {
         JettyGate.shared.setBlocked(!allowed, endpoint: endpoint)
     }
 
-    func requestOverrideEnabled(_ endpoint: String) -> Bool {
-        JettyModifiers.shared.requestOverride(for: endpoint)?.enabled == true
+    func modifierState(for endpoint: String) -> JettyModifierState {
+        modifiers[endpoint] ?? JettyModifierState()
     }
 
-    func responseOverrideEnabled(_ endpoint: String) -> Bool {
-        JettyModifiers.shared.responseOverride(for: endpoint)?.delivers == true
+    func allowedBinding(for endpoint: String) -> Binding<Bool> {
+        Binding(
+            get: { self.isAllowed(endpoint) },
+            set: { self.setAllowed($0, endpoint: endpoint) }
+        )
     }
 
-    func responseModifierDetail(_ endpoint: String) -> String {
-        guard let override = JettyModifiers.shared.responseOverride(for: endpoint), override.delivers else {
-            return "Off"
+    private static func currentModifiers() -> [String: JettyModifierState] {
+        let requests = JettyModifiers.shared.requests()
+        let responses = JettyModifiers.shared.responses()
+        var states: [String: JettyModifierState] = [:]
+        for endpoint in Set(requests.keys).union(responses.keys) {
+            states[endpoint] = JettyModifierState(
+                requestEnabled: requests[endpoint]?.enabled == true,
+                responseDelivers: responses[endpoint]?.delivers == true,
+                scopedValues: responses[endpoint]?.scopedValues ?? []
+            )
         }
-        let values = override.scopedValues
-        guard !values.isEmpty else { return "On" }
-        return "On · " + values.joined(separator: ", ")
-    }
-
-    func activeModifierLabel(_ endpoint: String) -> String? {
-        if responseOverrideEnabled(endpoint) {
-            return "Mock"
-        }
-        if requestOverrideEnabled(endpoint) {
-            return "Edited"
-        }
-        return nil
+        return states
     }
 }

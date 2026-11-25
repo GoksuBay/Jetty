@@ -5,12 +5,11 @@
 //  Created by Goksu Bayram on 21.10.2026.
 //
 
-import Combine
 import SwiftUI
 
 final class JettyModifierViewModel: ObservableObject {
     let record: JettyRecord
-    let kind: JettyModifierKind
+    let kind: JettyModifierViewContracts.Kind
 
     @Published var requestDraft: JettyRequestOverride {
         didSet { persistRequest() }
@@ -22,17 +21,14 @@ final class JettyModifierViewModel: ObservableObject {
 
     @Published var search = JettyTextSearch()
 
-    private let model: JettyInspectorModel
-    private var observation: AnyCancellable?
     private var isPersisting = false
 
     static let methods = ["GET", "POST", "PUT", "PATCH", "DELETE"]
     static let statusCodes = ["200", "201", "204", "400", "401", "403", "404", "409", "422", "500", "503"]
 
-    init(route: JettyModifierRoute, model: JettyInspectorModel) {
+    init(route: JettyModifierViewContracts.Route) {
         self.record = route.record
         self.kind = route.kind
-        self.model = model
         var request = JettyModifiers.shared.requestOverride(for: route.record.endpointKey) ?? .seeded(from: route.record)
         request.body = JettyText.formattedBody(request.body)
         var response = JettyResponseOverride.draft(
@@ -42,13 +38,6 @@ final class JettyModifierViewModel: ObservableObject {
         response.body = JettyText.formattedBody(response.body)
         requestDraft = request
         responseDraft = response
-        observation = model.objectWillChange.sink { [weak self] _ in
-            self?.objectWillChange.send()
-        }
-    }
-
-    var isBlocked: Bool {
-        !model.isAllowed(record.endpointKey)
     }
 
     var requestBlockedByMock: Bool {

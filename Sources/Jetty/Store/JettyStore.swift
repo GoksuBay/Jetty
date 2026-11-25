@@ -38,7 +38,7 @@ final class JettyStore {
     func records() -> [JettyRecord] {
         lock.lock()
         defer { lock.unlock() }
-        return unique(load())
+        return load().uniqueByEndpoint()
     }
 
     /// Every stored call, newest first.
@@ -87,11 +87,6 @@ final class JettyStore {
         save(items)
         lock.unlock()
         NotificationCenter.default.post(name: JettyNotification.recordsDidChange, object: nil)
-    }
-
-    private func unique(_ records: [JettyRecord]) -> [JettyRecord] {
-        var seen: Set<String> = []
-        return records.filter { seen.insert($0.endpointKey).inserted }
     }
 
     /// Newest calls stay. One endpoint cannot fill the whole log.

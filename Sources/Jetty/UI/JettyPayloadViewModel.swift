@@ -9,17 +9,21 @@ import SwiftUI
 
 final class JettyPayloadViewModel: ObservableObject {
     let record: JettyRecord
-    let kind: JettyPayloadKind
+    let kind: JettyPayloadViewContracts.Kind
 
     @Published var search = JettyTextSearch()
 
-    init(record: JettyRecord, kind: JettyPayloadKind) {
+    init(record: JettyRecord, kind: JettyPayloadViewContracts.Kind) {
         self.record = record
         self.kind = kind
     }
 
     var plainDocument: String {
-        kind.document(for: record)
+        content.plain
+    }
+
+    private var content: JettyPayloadContent {
+        kind.content(for: record)
     }
 
     var lines: [JettyJSONHighlight.Line] {
@@ -57,32 +61,16 @@ final class JettyPayloadViewModel: ObservableObject {
         String(attributedDocument.characters)
     }
 
-    private var intro: String {
-        let marker = "\nHeaders\n"
-        guard let range = plainDocument.range(of: marker) else { return plainDocument }
-        return String(plainDocument[..<range.upperBound])
-    }
-
-    private var headers: [String: String] {
-        kind == .request ? record.requestHeaders : record.responseHeaders
-    }
-
-    private var bodyText: String {
-        let marker = "\nBody\n"
-        guard let range = plainDocument.range(of: marker, options: .backwards) else { return "" }
-        return String(plainDocument[range.upperBound...])
-    }
-
     private var attributedDocument: AttributedString {
-        var text = AttributedString(intro)
+        var text = AttributedString(content.preface)
         text.font = .system(size: 13, design: .monospaced)
         text.foregroundColor = .primary
-        text += JettyHeaderHighlight.attributed(headers)
-        var bodyLabel = AttributedString("\nBody\n")
+        text += JettyHeaderHighlight.attributed(content.headers)
+        var bodyLabel = AttributedString("\n\nBody\n")
         bodyLabel.font = .system(size: 13, design: .monospaced)
         bodyLabel.foregroundColor = .primary
         text += bodyLabel
-        text += JettyJSONHighlight.attributed(bodyText)
+        text += JettyJSONHighlight.attributed(content.body)
         return text
     }
 }

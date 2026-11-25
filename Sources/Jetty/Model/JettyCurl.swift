@@ -57,22 +57,32 @@ enum JettyCurl {
     }
 }
 
+struct JettyPayloadContent {
+    let preface: String
+    let headers: [String: String]
+    let body: String
+
+    var plain: String {
+        preface + JettyText.headers(headers) + "\n\nBody\n" + body
+    }
+}
+
 extension JettyRecord {
-    var requestDocument: String {
+    var requestContent: JettyPayloadContent {
         var lines = ["\(method) \(url)", ""]
         if requestModified {
             lines.append("Edited request")
             lines.append("")
         }
         lines.append("Headers")
-        lines.append(JettyText.headers(requestHeaders))
-        lines.append("")
-        lines.append("Body")
-        lines.append(JettyText.displayBody(requestBody))
-        return lines.joined(separator: "\n")
+        return JettyPayloadContent(
+            preface: lines.joined(separator: "\n") + "\n",
+            headers: requestHeaders,
+            body: JettyText.displayBody(requestBody)
+        )
     }
 
-    var responseDocument: String {
+    var responseContent: JettyPayloadContent {
         var lines = [statusText]
         if blocked {
             lines.append("The request was not sent.")
@@ -88,10 +98,18 @@ extension JettyRecord {
         }
         lines.append("")
         lines.append("Headers")
-        lines.append(JettyText.headers(responseHeaders))
-        lines.append("")
-        lines.append("Body")
-        lines.append(JettyText.displayBody(responseBody))
-        return lines.joined(separator: "\n")
+        return JettyPayloadContent(
+            preface: lines.joined(separator: "\n") + "\n",
+            headers: responseHeaders,
+            body: JettyText.displayBody(responseBody)
+        )
+    }
+
+    var requestDocument: String {
+        requestContent.plain
+    }
+
+    var responseDocument: String {
+        responseContent.plain
     }
 }

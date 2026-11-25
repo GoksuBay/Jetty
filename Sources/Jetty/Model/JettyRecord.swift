@@ -97,48 +97,14 @@ struct JettyRecord: Codable, Equatable, Hashable, Identifiable {
         return String(format: "%.2f s", duration)
     }
 
-    var modificationMark: String? {
+    var modification: JettyModification {
         if responseModified {
-            return "Mock"
+            return .mock
         }
         if requestModified {
-            return "Edited"
+            return .edited
         }
-        return nil
-    }
-
-    func summary(time: String) -> String {
-        if blocked {
-            return "\(method) · Blocked · \(time)"
-        }
-        return "\(method) · \(statusText) · \(formattedDuration) · \(time)"
-    }
-
-    var detailText: String {
-        var lines = ["\(method) \(pathText)", url, Self.timestamp.string(from: date)]
-        if blocked {
-            lines.append("Blocked")
-            lines.append("The request was not sent.")
-        } else if let statusCode {
-            lines.append("Status: \(statusCode)")
-        }
-        lines.append("Duration: \(formattedDuration)")
-        if let errorDescription {
-            lines.append("Error: \(errorDescription)")
-        }
-        lines.append("")
-        lines.append("Request Headers")
-        lines.append(formatted(requestHeaders))
-        lines.append("")
-        lines.append("Request Body")
-        lines.append(requestBody ?? "—")
-        lines.append("")
-        lines.append("Response Headers")
-        lines.append(formatted(responseHeaders))
-        lines.append("")
-        lines.append("Response Body")
-        lines.append(responseBody ?? "—")
-        return lines.joined(separator: "\n")
+        return .none
     }
 
     enum CodingKeys: String, CodingKey {
@@ -184,16 +150,18 @@ struct JettyRecord: Codable, Equatable, Hashable, Identifiable {
         try container.encode(requestModified, forKey: .requestModified)
         try container.encode(responseModified, forKey: .responseModified)
     }
+}
 
-    private func formatted(_ headers: [String: String]) -> String {
-        guard !headers.isEmpty else { return "—" }
-        return headers.keys.sorted().map { "\($0): \(headers[$0] ?? "")" }.joined(separator: "\n")
+enum JettyModification: Equatable {
+    case none
+    case edited
+    case mock
+}
+
+extension Array where Element == JettyRecord {
+    /// Keeps the first call for each endpoint. The list is already newest first.
+    func uniqueByEndpoint() -> [JettyRecord] {
+        var seen: Set<String> = []
+        return filter { seen.insert($0.endpointKey).inserted }
     }
-
-    private static let timestamp: DateFormatter = {
-        let formatter = DateFormatter()
-        formatter.dateStyle = .medium
-        formatter.timeStyle = .medium
-        return formatter
-    }()
 }

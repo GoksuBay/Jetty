@@ -7,68 +7,43 @@
 
 import SwiftUI
 
-enum JettyModifierKind: Hashable {
-    case request
-    case response
-
-    var title: String {
-        switch self {
-        case .request: "Modify Request"
-        case .response: "Modify Response"
-        }
-    }
-}
-
-struct JettyModifierRoute: Hashable {
-    let record: JettyRecord
-    let kind: JettyModifierKind
-}
-
 struct JettyModifierView: View {
+    @ObservedObject var model: JettyInspectorModel
     @StateObject private var viewModel: JettyModifierViewModel
     @EnvironmentObject private var toast: JettyToastCenter
     @State private var headersExpanded = true
 
-    init(route: JettyModifierRoute, model: JettyInspectorModel) {
-        _viewModel = StateObject(wrappedValue: JettyModifierViewModel(route: route, model: model))
+    init(route: JettyModifierViewContracts.Route, model: JettyInspectorModel) {
+        self.model = model
+        _viewModel = StateObject(wrappedValue: JettyModifierViewModel(route: route))
     }
 
-    private var kind: JettyModifierKind { viewModel.kind }
+    private var kind: JettyModifierViewContracts.Kind { viewModel.kind }
 
     var body: some View {
         List {
             Section {
                 switch kind {
                 case .request:
-                    Toggle("Use modified request", isOn: $viewModel.requestDraft.enabled)
+                    Toggle(JettyStrings.Modifier.useRequest, isOn: $viewModel.requestDraft.enabled)
                         .tint(.green)
-                    Text("The next call sends this method, URL, headers, and body.")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
+                    JettyNote(text: JettyStrings.Modifier.requestNote)
                 case .response:
-                    Toggle("Use this response", isOn: $viewModel.responseDraft.enabled)
+                    Toggle(JettyStrings.Modifier.useResponse, isOn: $viewModel.responseDraft.enabled)
                         .tint(.green)
-                    Text("The app receives this status, headers, and body. The request is not sent. A parameter value limits it to that call.")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
+                    JettyNote(text: JettyStrings.Modifier.responseNote)
                     Button(action: resetResponse) {
-                        Label("Reset response", systemImage: "arrow.counterclockwise")
+                        Label(JettyStrings.Modifier.reset, systemImage: "arrow.counterclockwise")
                     }
                 }
-                if viewModel.isBlocked {
-                    Text("This endpoint is blocked. Allow it before the modifier can run.")
-                        .font(.footnote)
-                        .foregroundStyle(.orange)
+                if !model.isAllowed(viewModel.record.endpointKey) {
+                    JettyNote(text: JettyStrings.Modifier.blocked, color: .orange)
                 }
                 if viewModel.requestBlockedByMock {
-                    Text("A response mock is on, so the app still receives that response.")
-                        .font(.footnote)
-                        .foregroundStyle(.orange)
+                    JettyNote(text: JettyStrings.Modifier.mockOn, color: .orange)
                 }
                 if viewModel.responseStatusInvalid {
-                    Text("Use a status code from 100 to 599.")
-                        .font(.footnote)
-                        .foregroundStyle(.red)
+                    JettyNote(text: JettyStrings.Modifier.invalidStatus, color: .red)
                 }
             }
             .jettyCardRows()
@@ -86,22 +61,19 @@ struct JettyModifierView: View {
         }
         .listStyle(.plain)
         .jettyScreen()
-        .navigationTitle(kind.title)
-        .navigationBarTitleDisplayMode(.inline)
+        .jettyNavigationTitle(kind.title)
     }
 
     private var requestFields: some View {
         Section {
-            sectionLabel("Request")
-            chipRow(JettyModifierViewModel.methods, selected: viewModel.requestDraft.method.uppercased()) { method in
+            JettySectionLabel(title: JettyStrings.Modifier.request)
+            JettyChipRow(titles: JettyModifierViewModel.methods, selected: viewModel.requestDraft.method.uppercased()) { method in
                 viewModel.selectMethod(method)
             }
-            TextField("Method", text: $viewModel.requestDraft.method)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-            TextField("URL", text: $viewModel.requestDraft.url)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
+            TextField(JettyStrings.Modifier.method, text: $viewModel.requestDraft.method)
+                .jettyTyping()
+            TextField(JettyStrings.Modifier.url, text: $viewModel.requestDraft.url)
+                .jettyTyping()
                 .keyboardType(.URL)
         }
         .jettyCardRows()
@@ -109,11 +81,9 @@ struct JettyModifierView: View {
 
     private var parameterSection: some View {
         Section {
-            sectionLabel("Parameters")
+            JettySectionLabel(title: JettyStrings.Modifier.parameters)
             if viewModel.responseDraft.parameters.isEmpty {
-                Text("This endpoint has no parameters, so the response applies to every call.")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
+                JettyNote(text: JettyStrings.Modifier.noParameters)
             } else {
                 ForEach($viewModel.responseDraft.parameters) { $rule in
                     HStack(spacing: 12) {
@@ -121,14 +91,11 @@ struct JettyModifierView: View {
                             .font(.subheadline.weight(.semibold))
                             .lineLimit(1)
                             .frame(maxWidth: 140, alignment: .leading)
-                        TextField("Any", text: $rule.value)
-                            .textInputAutocapitalization(.never)
-                            .autocorrectionDisabled()
+                        TextField(JettyStrings.Modifier.any, text: $rule.value)
+                            .jettyTyping()
                     }
                 }
-                Text("Leave a value empty to match every call to this endpoint.")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
+                JettyNote(text: JettyStrings.Modifier.emptyParameter)
             }
         }
         .jettyCardRows()
@@ -136,11 +103,11 @@ struct JettyModifierView: View {
 
     private var responseFields: some View {
         Section {
-            sectionLabel("Status")
-            chipRow(JettyModifierViewModel.statusCodes, selected: String(viewModel.responseDraft.statusCode)) { code in
+            JettySectionLabel(title: JettyStrings.Modifier.status)
+            JettyChipRow(titles: JettyModifierViewModel.statusCodes, selected: String(viewModel.responseDraft.statusCode)) { code in
                 viewModel.selectStatus(code)
             }
-            TextField("Status code", text: viewModel.statusText)
+            TextField(JettyStrings.Modifier.statusCode, text: viewModel.statusText)
                 .keyboardType(.numberPad)
         }
         .jettyCardRows()
@@ -154,7 +121,7 @@ struct JettyModifierView: View {
                 }
             } label: {
                 HStack(spacing: 12) {
-                    Text("Headers")
+                    Text(JettyStrings.Modifier.headers)
                         .font(.subheadline.weight(.semibold))
                     Spacer(minLength: 0)
                     Image(systemName: headersExpanded ? "chevron.up" : "chevron.down")
@@ -175,26 +142,24 @@ struct JettyModifierView: View {
                 .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("Headers")
-            .accessibilityValue(headersExpanded ? "Expanded" : "Collapsed")
+            .accessibilityLabel(JettyStrings.Modifier.headers)
+            .accessibilityValue(headersExpanded ? JettyStrings.Modifier.expanded : JettyStrings.Modifier.collapsed)
             .listRowInsets(EdgeInsets(top: 12, leading: 16, bottom: 8, trailing: 16))
             .listRowBackground(Color.clear)
             .listRowSeparator(.hidden)
             if headersExpanded {
                 ForEach(viewModel.headers) { field in
                     HStack(spacing: 12) {
-                        TextField("Name", text: viewModel.headerName(field.id))
-                            .textInputAutocapitalization(.never)
-                            .autocorrectionDisabled()
+                        TextField(JettyStrings.Modifier.name, text: viewModel.headerName(field.id))
+                            .jettyTyping()
                             .foregroundStyle(.cyan)
-                        TextField("Value", text: viewModel.headerValue(field.id))
-                            .textInputAutocapitalization(.never)
-                            .autocorrectionDisabled()
+                        TextField(JettyStrings.Modifier.value, text: viewModel.headerValue(field.id))
+                            .jettyTyping()
                             .foregroundStyle(.pink)
                     }
                 }
                 .onDelete(perform: viewModel.deleteHeaders)
-                Button("Add header") {
+                Button(JettyStrings.Modifier.addHeader) {
                     viewModel.appendHeader()
                 }
             }
@@ -208,9 +173,7 @@ struct JettyModifierView: View {
                 .jettyCardRows()
         } header: {
             VStack(alignment: .leading, spacing: 6) {
-                Text("Body")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
+                JettyNote(text: JettyStrings.Modifier.body)
                 bodySearch
                     .padding(.horizontal, 12)
                     .padding(.vertical, 8)
@@ -230,66 +193,21 @@ struct JettyModifierView: View {
         }
     }
 
-    private func sectionLabel(_ title: String) -> some View {
-        Text(title)
-            .font(.footnote)
-            .foregroundStyle(.secondary)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .listRowInsets(EdgeInsets(top: 18, leading: 20, bottom: 4, trailing: 20))
-            .listRowBackground(Color.clear)
-            .listRowSeparator(.hidden)
-    }
-
     private var bodySearch: some View {
-        JettySearchField(prompt: "Find in body", text: viewModel.bodyQueryText) {
-            if viewModel.search.isActive {
-                Text(viewModel.matchLabel)
-                    .font(.caption.monospacedDigit())
-                    .foregroundStyle(viewModel.matchCount == 0 ? Color.red : Color.secondary)
-                Button(action: { viewModel.stepMatch(-1) }) {
-                    Image(systemName: "chevron.up")
-                }
-                .disabled(viewModel.matchCount == 0)
-                .accessibilityLabel("Previous match")
-                Button(action: { viewModel.stepMatch(1) }) {
-                    Image(systemName: "chevron.down")
-                }
-                .disabled(viewModel.matchCount == 0)
-                .accessibilityLabel("Next match")
-                Button(action: viewModel.clearSearch) {
-                    Image(systemName: "xmark.circle.fill")
-                }
-                .foregroundStyle(.secondary)
-                .accessibilityLabel("Clear search")
-            }
+        JettySearchField(prompt: JettyStrings.Modifier.findInBody, text: viewModel.bodyQueryText) {
+            JettyMatchControls(
+                isActive: viewModel.search.isActive,
+                count: viewModel.matchCount,
+                label: viewModel.matchLabel,
+                step: viewModel.stepMatch,
+                clear: viewModel.clearSearch
+            )
         }
         .buttonStyle(.borderless)
     }
 
     private func resetResponse() {
         viewModel.resetResponse()
-        toast.show("Headers and body restored")
-    }
-
-    private func chipRow(_ titles: [String], selected: String, action: @escaping (String) -> Void) -> some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 64), spacing: 8)], alignment: .leading, spacing: 8) {
-            ForEach(titles, id: \.self) { title in
-                JettyChip(title: title, isSelected: title == selected) {
-                    action(title)
-                }
-            }
-        }
-        .padding(.vertical, 4)
-    }
-}
-
-private extension View {
-    /// Inset card rows. The list itself is plain so the Body header can pin.
-    func jettyCardRows() -> some View {
-        listRowInsets(EdgeInsets(top: 10, leading: 32, bottom: 10, trailing: 32))
-            .listRowBackground(
-                Color(.secondarySystemGroupedBackground)
-                    .padding(.horizontal, 16)
-            )
+        toast.show(JettyStrings.Modifier.restored)
     }
 }

@@ -8,75 +8,69 @@
 import SwiftUI
 
 struct JettyDetailView: View {
-    @StateObject private var viewModel: JettyDetailViewModel
+    let record: JettyRecord
+    @ObservedObject var model: JettyInspectorModel
     @Binding var path: NavigationPath
     @EnvironmentObject private var toast: JettyToastCenter
 
-    init(record: JettyRecord, model: JettyInspectorModel, path: Binding<NavigationPath>) {
-        _viewModel = StateObject(wrappedValue: JettyDetailViewModel(record: record, model: model))
-        _path = path
+    private var state: JettyModifierState {
+        model.modifierState(for: record.endpointKey)
     }
-
-    private var record: JettyRecord { viewModel.record }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 summaryCard
-                Text("ACTIONS")
+                Text(JettyStrings.Detail.actions)
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .padding(.top, 10)
-                NavigationLink(value: JettyModifierRoute(record: record, kind: .request)) {
-                    actionLabel(
-                        "Modify Request",
-                        symbol: "square.and.pencil",
-                        detail: viewModel.requestDetail
-                    )
-                }
-                .buttonStyle(.plain)
-                NavigationLink(value: JettyModifierRoute(record: record, kind: .response)) {
-                    actionLabel(
-                        "Modify Response",
-                        symbol: "arrow.down.doc",
-                        detail: viewModel.responseDetail
-                    )
-                }
-                .buttonStyle(.plain)
-                NavigationLink(value: JettyHistoryRoute(endpointKey: record.endpointKey, title: record.pathText)) {
-                    actionLabel(
-                        "Request history",
-                        symbol: "clock.arrow.circlepath",
-                        detail: "\(viewModel.historyCount)"
-                    )
-                }
-                .buttonStyle(.plain)
-                actionButton("Copy cURL", symbol: "terminal") {
+                JettyActionLink(
+                    destination: JettyModifierViewContracts.Route(record: record, kind: .request),
+                    title: JettyStrings.Modifier.requestTitle,
+                    symbol: "square.and.pencil",
+                    detail: state.requestEnabled ? JettyStrings.Common.on : JettyStrings.Common.off
+                )
+                JettyActionLink(
+                    destination: JettyModifierViewContracts.Route(record: record, kind: .response),
+                    title: JettyStrings.Modifier.responseTitle,
+                    symbol: "arrow.down.doc",
+                    detail: state.responseDetail
+                )
+                JettyActionLink(
+                    destination: JettyHistoryViewContracts.Route(endpointKey: record.endpointKey, title: record.pathText),
+                    title: JettyStrings.History.title,
+                    symbol: "clock.arrow.circlepath",
+                    detail: "\(model.history(for: record.endpointKey).count)"
+                )
+                JettyActionButton(title: JettyStrings.Common.copyCurl, symbol: "terminal") {
                     JettyClipboard.copy(JettyCurl.command(for: record))
-                    toast.show("cURL copied")
+                    toast.show(JettyStrings.Common.curlCopied)
                 }
-                actionButton("Copy URL", symbol: "link") {
+                JettyActionButton(title: JettyStrings.Common.copyURL, symbol: "link") {
                     JettyClipboard.copy(record.url)
-                    toast.show("URL copied")
+                    toast.show(JettyStrings.Common.urlCopied)
                 }
-                NavigationLink(value: JettyPayloadRoute(record: record, kind: .request)) {
-                    actionLabel("See Request", symbol: "arrow.up.document")
-                }
-                .buttonStyle(.plain)
-                NavigationLink(value: JettyPayloadRoute(record: record, kind: .response)) {
-                    actionLabel("See Response", symbol: "arrow.down.document")
-                }
-                .buttonStyle(.plain)
-                actionButton("Copy Request", symbol: "doc.on.doc") {
+                JettyActionLink(
+                    destination: JettyPayloadViewContracts.Route(record: record, kind: .request),
+                    title: JettyStrings.Common.seeRequest,
+                    symbol: "arrow.up.document"
+                )
+                JettyActionLink(
+                    destination: JettyPayloadViewContracts.Route(record: record, kind: .response),
+                    title: JettyStrings.Common.seeResponse,
+                    symbol: "arrow.down.document"
+                )
+                JettyActionButton(title: JettyStrings.Common.copyRequest, symbol: "doc.on.doc") {
                     JettyClipboard.copy(record.requestDocument)
-                    toast.show("Request copied")
+                    toast.show(JettyStrings.Common.requestCopied)
                 }
-                actionButton("Copy Response", symbol: "doc.on.doc.fill") {
+                JettyActionButton(title: JettyStrings.Common.copyResponse, symbol: "doc.on.doc.fill") {
                     JettyClipboard.copy(record.responseDocument)
-                    toast.show("Response copied")
+                    toast.show(JettyStrings.Common.responseCopied)
                 }
                 ShareLink(item: JettyCurl.command(for: record)) {
-                    actionLabel("Share", symbol: "square.and.arrow.up")
+                    JettyIconRow(title: JettyStrings.Common.share, symbol: "square.and.arrow.up")
                 }
                 .buttonStyle(.plain)
             }
@@ -87,8 +81,7 @@ struct JettyDetailView: View {
             .frame(maxWidth: .infinity)
         }
         .jettyScreen()
-        .navigationTitle("Details")
-        .navigationBarTitleDisplayMode(.inline)
+        .jettyNavigationTitle(JettyStrings.Detail.title)
         .navigationBarBackButtonHidden(true)
         .toolbar {
             ToolbarItem(placement: .navigationBarLeading) {
@@ -98,7 +91,7 @@ struct JettyDetailView: View {
                     Image(systemName: "chevron.backward")
                         .fontWeight(.semibold)
                 }
-                .accessibilityLabel("Back")
+                .accessibilityLabel(JettyStrings.Common.back)
             }
         }
     }
@@ -109,11 +102,11 @@ struct JettyDetailView: View {
                 JettyBadge(title: record.method, color: JettyAppearance.methodColor(for: record.method))
                 JettyBadge(title: record.statusText, color: JettyAppearance.statusColor(for: record))
                 JettyBadge(title: record.formattedDuration, color: .secondary)
-                if viewModel.showsEdited {
-                    JettyBadge(title: "Edited", color: .orange)
+                if state.requestEnabled {
+                    JettyBadge(title: JettyStrings.Common.edited, color: .orange)
                 }
-                if viewModel.showsMock {
-                    JettyBadge(title: "Mock", color: .purple)
+                if state.responseDelivers {
+                    JettyBadge(title: JettyStrings.Common.mock, color: .purple)
                 }
                 Spacer(minLength: 0)
             }
@@ -127,28 +120,15 @@ struct JettyDetailView: View {
                 .padding(.top, 4)
             HStack(alignment: .center, spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Allow request")
-                    Text("Off skips the next call and fails it as a network error.")
+                    Text(JettyStrings.Common.allowRequest)
+                    Text(JettyStrings.Detail.allowFootnote)
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 8)
-                Toggle("Allow request", isOn: viewModel.allowed)
-                    .labelsHidden()
-                    .tint(.green)
+                JettyAllowToggle(isOn: model.allowedBinding(for: record.endpointKey))
             }
         }
         .jettyCard()
-    }
-
-    private func actionButton(_ title: String, symbol: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            JettyIconRow(title: title, symbol: symbol)
-        }
-        .buttonStyle(.plain)
-    }
-
-    private func actionLabel(_ title: String, symbol: String, detail: String? = nil) -> some View {
-        JettyIconRow(title: title, symbol: symbol, detail: detail)
     }
 }

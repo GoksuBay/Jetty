@@ -53,8 +53,7 @@ struct JettySearchField<Accessory: View>: View {
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(.secondary)
             TextField(prompt, text: $text)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
+                .jettyTyping()
             accessory()
         }
         .padding(.horizontal, 12)
@@ -114,6 +113,187 @@ struct JettyChip: View {
     }
 }
 
+struct JettyRecordTitle: View {
+    let text: String
+    var monospaced = false
+    var lineLimit = 2
+
+    var body: some View {
+        Text(text)
+            .font(monospaced ? .system(size: 13, design: .monospaced) : .subheadline)
+            .foregroundStyle(.primary)
+            .lineLimit(lineLimit)
+            .multilineTextAlignment(.leading)
+    }
+}
+
+struct JettyRecordMeta: View {
+    let record: JettyRecord
+    /// Leading separator included, for example "  ·  Mock".
+    var mark = ""
+
+    var body: some View {
+        let time = record.date.formatted(date: .omitted, time: .standard)
+        let rest = record.blocked ? "  ·  \(time)" : "\(mark)  ·  \(record.formattedDuration)  ·  \(time)"
+        return (
+            Text(record.statusText)
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundColor(JettyAppearance.statusColor(for: record))
+            + Text(rest)
+                .font(.caption)
+                .foregroundColor(.secondary)
+        )
+        .lineLimit(1)
+    }
+}
+
+struct JettyNote: View {
+    let text: String
+    var color: Color = .secondary
+
+    var body: some View {
+        Text(text)
+            .font(.footnote)
+            .foregroundStyle(color)
+    }
+}
+
+struct JettyCloseButton: View {
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: "xmark")
+        }
+        .accessibilityLabel(JettyStrings.Common.close)
+    }
+}
+
+struct JettyClearButton: View {
+    let action: () -> Void
+    var soft = false
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: "xmark.circle.fill")
+                .foregroundStyle(soft ? AnyShapeStyle(.tertiary) : AnyShapeStyle(.secondary))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(JettyStrings.Common.clearSearch)
+    }
+}
+
+struct JettyMatchControls: View {
+    let isActive: Bool
+    let count: Int
+    let label: String
+    let step: (Int) -> Void
+    let clear: () -> Void
+
+    var body: some View {
+        if isActive {
+            HStack(spacing: 8) {
+                Text(label)
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(count == 0 ? Color.red : Color.secondary)
+                Button(action: { step(-1) }) {
+                    Image(systemName: "chevron.up")
+                }
+                .disabled(count == 0)
+                .accessibilityLabel(JettyStrings.Common.previousMatch)
+                Button(action: { step(1) }) {
+                    Image(systemName: "chevron.down")
+                }
+                .disabled(count == 0)
+                .accessibilityLabel(JettyStrings.Common.nextMatch)
+                JettyClearButton(action: clear)
+            }
+        }
+    }
+}
+
+struct JettyAllowToggle: View {
+    @Binding var isOn: Bool
+
+    var body: some View {
+        Toggle(JettyStrings.Common.allowRequest, isOn: $isOn)
+            .labelsHidden()
+            .tint(.green)
+    }
+}
+
+struct JettyChipRow: View {
+    let titles: [String]
+    let selected: String
+    let action: (String) -> Void
+
+    var body: some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 64), spacing: 8)], alignment: .leading, spacing: 8) {
+            ForEach(titles, id: \.self) { title in
+                JettyChip(title: title, isSelected: title == selected) {
+                    action(title)
+                }
+            }
+        }
+        .padding(.vertical, 4)
+    }
+}
+
+struct JettySectionLabel: View {
+    let title: String
+
+    var body: some View {
+        Text(title)
+            .font(.footnote)
+            .foregroundStyle(.secondary)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .listRowInsets(EdgeInsets(top: 18, leading: 20, bottom: 4, trailing: 20))
+            .listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
+    }
+}
+
+struct JettyActionLink<Destination: Hashable>: View {
+    let destination: Destination
+    let title: String
+    let symbol: String
+    var detail: String?
+
+    var body: some View {
+        NavigationLink(value: destination) {
+            JettyIconRow(title: title, symbol: symbol, detail: detail)
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+struct JettyActionButton: View {
+    let title: String
+    let symbol: String
+    var detail: String?
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            JettyIconRow(title: title, symbol: symbol, detail: detail)
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+struct JettyPlainButton<Label: View>: View {
+    let action: () -> Void
+    @ViewBuilder var label: () -> Label
+
+    var body: some View {
+        Button(action: action) {
+            label()
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.borderless)
+    }
+}
+
 struct JettyToastBanner: View {
     let message: String
 
@@ -148,5 +328,39 @@ extension View {
             .padding(.vertical, 10)
             .frame(maxWidth: .infinity)
             .background(.bar)
+    }
+
+    func jettyNavigationTitle(_ title: String) -> some View {
+        navigationTitle(title)
+            .navigationBarTitleDisplayMode(.inline)
+    }
+
+    func jettyTyping() -> some View {
+        textInputAutocapitalization(.never)
+            .autocorrectionDisabled()
+    }
+
+    func jettyDestructiveConfirm(
+        _ title: String,
+        message: String,
+        confirm: String,
+        isPresented: Binding<Bool>,
+        action: @escaping () -> Void
+    ) -> some View {
+        alert(title, isPresented: isPresented) {
+            Button(confirm, role: .destructive, action: action)
+            Button(JettyStrings.Common.cancel, role: .cancel) {}
+        } message: {
+            Text(message)
+        }
+    }
+
+    /// Inset card rows. The list itself stays plain so a section header can pin.
+    func jettyCardRows() -> some View {
+        listRowInsets(EdgeInsets(top: 10, leading: 32, bottom: 10, trailing: 32))
+            .listRowBackground(
+                Color(.secondarySystemGroupedBackground)
+                    .padding(.horizontal, 16)
+            )
     }
 }

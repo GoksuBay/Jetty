@@ -180,6 +180,12 @@ final class JettyGate {
         self.defaults = defaults
     }
 
+    func endpoints() -> Set<String> {
+        lock.lock()
+        defer { lock.unlock() }
+        return blockedEndpoints()
+    }
+
     func isBlocked(_ endpoint: String) -> Bool {
         lock.lock()
         defer { lock.unlock() }

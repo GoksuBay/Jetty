@@ -7,8 +7,6 @@
 
 import SwiftUI
 
-struct JettySetupRoute: Hashable {}
-
 struct JettySetupView: View {
     @StateObject private var viewModel = JettySetupViewModel()
     @EnvironmentObject private var toast: JettyToastCenter
@@ -16,24 +14,23 @@ struct JettySetupView: View {
     var body: some View {
         List {
             Section {
-                Toggle("Shake", isOn: binding(\.shakeEnabled))
-                Toggle("Tap the screen", isOn: binding(\.tapEnabled))
+                Toggle(JettyStrings.Setup.shake, isOn: binding(\.shakeEnabled))
+                Toggle(JettyStrings.Setup.tap, isOn: binding(\.tapEnabled))
                 if viewModel.settings.tapEnabled {
                     Stepper(value: tapCount, in: 2 ... 10) {
-                        Text("\(viewModel.settings.tapCount) taps")
+                        Text(JettyStrings.Setup.taps(viewModel.settings.tapCount))
                     }
                 }
-                Toggle("Floating button", isOn: binding(\.buttonEnabled))
+                Toggle(JettyStrings.Setup.floatingButton, isOn: binding(\.buttonEnabled))
             } header: {
-                Text("Open Jetty")
+                Text(JettyStrings.Setup.section)
             } footer: {
-                Text("Use one or more. At least one stays on, so the screen can still be opened.")
+                Text(JettyStrings.Setup.footer)
             }
         }
         .tint(.green)
         .jettyScreen()
-        .navigationTitle("Setup")
-        .navigationBarTitleDisplayMode(.inline)
+        .jettyNavigationTitle(JettyStrings.Setup.title)
     }
 
     private func binding(_ keyPath: WritableKeyPath<JettyLaunchOptions, Bool>) -> Binding<Bool> {

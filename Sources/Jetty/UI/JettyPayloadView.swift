@@ -7,39 +7,15 @@
 
 import SwiftUI
 
-enum JettyPayloadKind: Hashable {
-    case request
-    case response
-
-    var title: String {
-        switch self {
-        case .request: "Request"
-        case .response: "Response"
-        }
-    }
-
-    func document(for record: JettyRecord) -> String {
-        switch self {
-        case .request: record.requestDocument
-        case .response: record.responseDocument
-        }
-    }
-}
-
-struct JettyPayloadRoute: Hashable {
-    let record: JettyRecord
-    let kind: JettyPayloadKind
-}
-
 struct JettyPayloadView: View {
     @StateObject private var viewModel: JettyPayloadViewModel
     @EnvironmentObject private var toast: JettyToastCenter
 
-    init(record: JettyRecord, kind: JettyPayloadKind) {
+    init(record: JettyRecord, kind: JettyPayloadViewContracts.Kind) {
         _viewModel = StateObject(wrappedValue: JettyPayloadViewModel(record: record, kind: kind))
     }
 
-    private var kind: JettyPayloadKind { viewModel.kind }
+    private var kind: JettyPayloadViewContracts.Kind { viewModel.kind }
 
     var body: some View {
         ScrollViewReader { proxy in
@@ -66,17 +42,16 @@ struct JettyPayloadView: View {
         .safeAreaInset(edge: .top, spacing: 0) {
             searchBar.jettyBar()
         }
-        .navigationTitle(kind.title)
-        .navigationBarTitleDisplayMode(.inline)
+        .jettyNavigationTitle(kind.title)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button {
                     JettyClipboard.copy(viewModel.plainDocument)
-                    toast.show("\(kind.title) copied")
+                    toast.show(JettyStrings.Payload.copied(kind.title))
                 } label: {
                     Image(systemName: "doc.on.doc")
                 }
-                .accessibilityLabel("Copy \(kind.title)")
+                .accessibilityLabel(JettyStrings.Payload.copy(kind.title))
             }
         }
     }
@@ -91,27 +66,14 @@ struct JettyPayloadView: View {
     }
 
     private var searchBar: some View {
-        JettySearchField(prompt: "Find", text: viewModel.queryText) {
-            if viewModel.search.isActive {
-                Text(viewModel.matchLabel)
-                    .font(.caption.monospacedDigit())
-                    .foregroundStyle(viewModel.matchCount == 0 ? Color.red : Color.secondary)
-                Button(action: { viewModel.step(-1) }) {
-                    Image(systemName: "chevron.up")
-                }
-                .disabled(viewModel.matchCount == 0)
-                .accessibilityLabel("Previous match")
-                Button(action: { viewModel.step(1) }) {
-                    Image(systemName: "chevron.down")
-                }
-                .disabled(viewModel.matchCount == 0)
-                .accessibilityLabel("Next match")
-                Button(action: viewModel.clearSearch) {
-                    Image(systemName: "xmark.circle.fill")
-                }
-                .foregroundStyle(.secondary)
-                .accessibilityLabel("Clear search")
-            }
+        JettySearchField(prompt: JettyStrings.Payload.find, text: viewModel.queryText) {
+            JettyMatchControls(
+                isActive: viewModel.search.isActive,
+                count: viewModel.matchCount,
+                label: viewModel.matchLabel,
+                step: viewModel.step,
+                clear: viewModel.clearSearch
+            )
         }
         .buttonStyle(.borderless)
     }

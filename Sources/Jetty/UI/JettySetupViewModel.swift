@@ -21,7 +21,7 @@ final class JettySetupViewModel: ObservableObject {
         change(&next)
         next.clamp()
         guard next.hasTrigger else {
-            return "Keep at least one way to open Jetty."
+            return JettyStrings.Setup.keepOne
         }
         settings = next
         JettyLaunchStore.shared.save(next)
