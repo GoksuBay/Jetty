@@ -12,7 +12,7 @@ import UIKit
 final class JettyRuntime {
     static let shared = JettyRuntime()
 
-    private let lock = NSLock()
+    private let lock = JettyLock()
     private var running = false
     private var indicator: JettyIndicator?
     private var sceneCancellable: AnyCancellable?
@@ -21,15 +21,11 @@ final class JettyRuntime {
     private init() {}
 
     var isRunning: Bool {
-        lock.lock()
-        defer { lock.unlock() }
-        return running
+        lock.withLock { running }
     }
 
     func start() {
-        lock.lock()
-        running = true
-        lock.unlock()
+        lock.withLock { running = true }
 
         DispatchQueue.main.async { [weak self] in
             self?.observeScenesIfNeeded()
@@ -39,9 +35,7 @@ final class JettyRuntime {
     }
 
     func stop() {
-        lock.lock()
-        running = false
-        lock.unlock()
+        lock.withLock { running = false }
 
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }

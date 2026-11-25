@@ -16,7 +16,7 @@ final class JettyStore {
     private let key = "jetty.records"
     private let limit: Int
     private let historyLimit: Int
-    private let lock = NSLock()
+    private let lock = JettyLock()
     let changes = JettySignal()
 
     init(
@@ -31,16 +31,12 @@ final class JettyStore {
 
     /// One row per endpoint, newest call first.
     func records() -> [JettyRecord] {
-        lock.lock()
-        defer { lock.unlock() }
-        return load().uniqueByEndpoint()
+        lock.withLock { load().uniqueByEndpoint() }
     }
 
     /// Every stored call, newest first.
     func calls() -> [JettyRecord] {
-        lock.lock()
-        defer { lock.unlock() }
-        return load()
+        lock.withLock { load() }
     }
 
     func history(for endpointKey: String) -> [JettyRecord] {
@@ -48,11 +44,11 @@ final class JettyStore {
     }
 
     func append(_ record: JettyRecord) {
-        lock.lock()
-        var items = load()
-        items.insert(trimmed(record), at: 0)
-        save(capped(items))
-        lock.unlock()
+        lock.withLock {
+            var items = load()
+            items.insert(trimmed(record), at: 0)
+            save(capped(items))
+        }
         changes.send()
     }
 
@@ -69,18 +65,18 @@ final class JettyStore {
     }
 
     func clear() {
-        lock.lock()
-        defaults.removeObject(forKey: key)
-        lock.unlock()
+        lock.withLock {
+            defaults.removeObject(forKey: key)
+        }
         changes.send()
     }
 
     private func mutate(_ change: (inout [JettyRecord]) -> Void) {
-        lock.lock()
-        var items = load()
-        change(&items)
-        save(items)
-        lock.unlock()
+        lock.withLock {
+            var items = load()
+            change(&items)
+            save(items)
+        }
         changes.send()
     }
 

@@ -80,26 +80,24 @@ enum JettyEndpoint {
 final class JettyRoutes {
     static let shared = JettyRoutes()
 
-    private let lock = NSLock()
+    private let lock = JettyLock()
     private var patterns: [Pattern] = []
 
     func register(_ templates: [String]) {
         let parsed = templates.compactMap(Pattern.init)
-        lock.lock()
-        patterns.append(contentsOf: parsed)
-        lock.unlock()
+        lock.withLock {
+            patterns.append(contentsOf: parsed)
+        }
     }
 
     func reset() {
-        lock.lock()
-        patterns = []
-        lock.unlock()
+        lock.withLock {
+            patterns = []
+        }
     }
 
     func render(_ segments: [String]) -> [String] {
-        lock.lock()
-        let current = patterns
-        lock.unlock()
+        let current = lock.withLock { patterns }
         return Self.render(segments, patterns: current)
     }
 
@@ -174,7 +172,7 @@ final class JettyGate {
 
     private let defaults: UserDefaults
     private let key = "jetty.blockedEndpoints"
-    private let lock = NSLock()
+    private let lock = JettyLock()
     let changes = JettySignal()
 
     init(defaults: UserDefaults = .standard) {
@@ -182,34 +180,30 @@ final class JettyGate {
     }
 
     func endpoints() -> Set<String> {
-        lock.lock()
-        defer { lock.unlock() }
-        return blockedEndpoints()
+        lock.withLock { blockedEndpoints() }
     }
 
     func isBlocked(_ endpoint: String) -> Bool {
-        lock.lock()
-        defer { lock.unlock() }
-        return blockedEndpoints().contains(endpoint)
+        lock.withLock { blockedEndpoints().contains(endpoint) }
     }
 
     func setBlocked(_ blocked: Bool, endpoint: String) {
-        lock.lock()
-        var endpoints = blockedEndpoints()
-        if blocked {
-            endpoints.insert(endpoint)
-        } else {
-            endpoints.remove(endpoint)
+        lock.withLock {
+            var endpoints = blockedEndpoints()
+            if blocked {
+                endpoints.insert(endpoint)
+            } else {
+                endpoints.remove(endpoint)
+            }
+            defaults.set(Array(endpoints), forKey: key)
         }
-        defaults.set(Array(endpoints), forKey: key)
-        lock.unlock()
         changes.send()
     }
 
     func clear() {
-        lock.lock()
-        defaults.removeObject(forKey: key)
-        lock.unlock()
+        lock.withLock {
+            defaults.removeObject(forKey: key)
+        }
         changes.send()
     }
 

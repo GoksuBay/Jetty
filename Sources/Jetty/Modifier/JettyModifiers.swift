@@ -14,7 +14,7 @@ final class JettyModifiers {
     private let defaults: UserDefaults
     private let requestKey = "jetty.requestOverrides"
     private let responseKey = "jetty.responseOverrides"
-    private let lock = NSLock()
+    private let lock = JettyLock()
     let changes = JettySignal()
 
     init(defaults: UserDefaults = .standard) {
@@ -22,27 +22,19 @@ final class JettyModifiers {
     }
 
     func requests() -> [String: JettyRequestOverride] {
-        lock.lock()
-        defer { lock.unlock() }
-        return load(JettyRequestOverride.self, key: requestKey)
+        lock.withLock { load(JettyRequestOverride.self, key: requestKey) }
     }
 
     func responses() -> [String: JettyResponseOverride] {
-        lock.lock()
-        defer { lock.unlock() }
-        return load(JettyResponseOverride.self, key: responseKey)
+        lock.withLock { load(JettyResponseOverride.self, key: responseKey) }
     }
 
     func requestOverride(for endpoint: String) -> JettyRequestOverride? {
-        lock.lock()
-        defer { lock.unlock() }
-        return load(JettyRequestOverride.self, key: requestKey)[endpoint]
+        lock.withLock { load(JettyRequestOverride.self, key: requestKey)[endpoint] }
     }
 
     func responseOverride(for endpoint: String) -> JettyResponseOverride? {
-        lock.lock()
-        defer { lock.unlock() }
-        return load(JettyResponseOverride.self, key: responseKey)[endpoint]
+        lock.withLock { load(JettyResponseOverride.self, key: responseKey)[endpoint] }
     }
 
     func setRequest(_ override: JettyRequestOverride, for endpoint: String) {
@@ -58,10 +50,10 @@ final class JettyModifiers {
     }
 
     func clear() {
-        lock.lock()
-        defaults.removeObject(forKey: requestKey)
-        defaults.removeObject(forKey: responseKey)
-        lock.unlock()
+        lock.withLock {
+            defaults.removeObject(forKey: requestKey)
+            defaults.removeObject(forKey: responseKey)
+        }
         changes.send()
     }
 
@@ -70,13 +62,13 @@ final class JettyModifiers {
         key: String,
         change: (inout [String: Value]) -> Void
     ) {
-        lock.lock()
-        var stored = load(Value.self, key: key)
-        change(&stored)
-        if let data = JettyJSONCoding.data(from: stored) {
-            defaults.set(data, forKey: key)
+        lock.withLock {
+            var stored = load(Value.self, key: key)
+            change(&stored)
+            if let data = JettyJSONCoding.data(from: stored) {
+                defaults.set(data, forKey: key)
+            }
         }
-        lock.unlock()
         changes.send()
     }
 

@@ -9,7 +9,7 @@ import ObjectiveC
 import UIKit
 
 enum JettyMotionHook {
-    private static let lock = NSLock()
+    private static let lock = JettyLock()
     private static var didInstall = false
     /// Calls the real `motionEnded` with that selector. Forwarding `_cmd` makes UIKit
     /// send `jetty_motionEnded` to the window scene, which does not implement it.
@@ -18,8 +18,12 @@ enum JettyMotionHook {
     private typealias MotionEnded = @convention(c) (AnyObject, Selector, UIEvent.EventSubtype, UIEvent?) -> Void
 
     static func install() {
-        lock.lock()
-        defer { lock.unlock() }
+        lock.withLock {
+            installLocked()
+        }
+    }
+
+    private static func installLocked() {
         guard !didInstall else { return }
 
         let windowClass: AnyClass = UIWindow.self

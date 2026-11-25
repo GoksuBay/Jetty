@@ -9,14 +9,18 @@ import Foundation
 import ObjectiveC
 
 enum JettySessionHook {
-    private static let lock = NSLock()
+    private static let lock = JettyLock()
     private(set) static var didInstall = false
     private static var originalGetter: (@convention(c) (AnyObject, Selector) -> NSArray?)?
 
     /// Injects `JettyURLProtocol` into every non-background session created after this call.
     static func install() {
-        lock.lock()
-        defer { lock.unlock() }
+        lock.withLock {
+            installLocked()
+        }
+    }
+
+    private static func installLocked() {
         guard !didInstall else { return }
 
         let configurationClass: AnyClass = URLSessionConfiguration.self

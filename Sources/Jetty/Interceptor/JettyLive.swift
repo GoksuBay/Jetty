@@ -34,33 +34,30 @@ struct JettyLiveCall: Equatable, Identifiable {
 final class JettyLive {
     static let shared = JettyLive()
 
-    private let lock = NSLock()
+    private let lock = JettyLock()
     private var calls: [UUID: JettyLiveCall] = [:]
     private var order: [UUID] = []
     private var publishedPercent: [UUID: Int] = [:]
     let changes = JettySignal()
 
     func begin(_ call: JettyLiveCall) {
-        lock.lock()
-        calls[call.id] = call
-        order.removeAll { $0 == call.id }
-        order.insert(call.id, at: 0)
-        publishedPercent[call.id] = nil
-        lock.unlock()
+        lock.withLock {
+            calls[call.id] = call
+            order.removeAll { $0 == call.id }
+            order.insert(call.id, at: 0)
+            publishedPercent[call.id] = nil
+        }
         publish()
     }
 
     func setExpected(id: UUID, bytes: Int64) {
         guard bytes > 0 else { return }
-        lock.lock()
-        guard var call = calls[id] else {
-            lock.unlock()
-            return
+        let changed = lock.withLock { () -> Bool in
+            guard var call = calls[id] else { return false }
+            call.expected = bytes
+            calls[id] = call
+            return notePercent(call)
         }
-        call.expected = bytes
-        calls[id] = call
-        let changed = notePercent(call)
-        lock.unlock()
         if changed {
             publish()
         }
@@ -68,33 +65,30 @@ final class JettyLive {
 
     func addReceived(id: UUID, byteCount: Int) {
         guard byteCount > 0 else { return }
-        lock.lock()
-        guard var call = calls[id] else {
-            lock.unlock()
-            return
+        let changed = lock.withLock { () -> Bool in
+            guard var call = calls[id] else { return false }
+            call.received += Int64(byteCount)
+            calls[id] = call
+            return notePercent(call)
         }
-        call.received += Int64(byteCount)
-        calls[id] = call
-        let changed = notePercent(call)
-        lock.unlock()
         if changed {
             publish()
         }
     }
 
-    /// Drops the call without posting. The store notification refreshes the list.
+    /// Drops the call without posting. The store refresh replaces the row.
     func end(id: UUID) {
-        lock.lock()
-        calls[id] = nil
-        order.removeAll { $0 == id }
-        publishedPercent[id] = nil
-        lock.unlock()
+        lock.withLock {
+            calls[id] = nil
+            order.removeAll { $0 == id }
+            publishedPercent[id] = nil
+        }
     }
 
     func current() -> [JettyLiveCall] {
-        lock.lock()
-        defer { lock.unlock() }
-        return order.compactMap { calls[$0] }
+        lock.withLock {
+            order.compactMap { calls[$0] }
+        }
     }
 
     private func notePercent(_ call: JettyLiveCall) -> Bool {

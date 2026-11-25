@@ -15,7 +15,7 @@ final class JettyURLProtocol: URLProtocol {
     fileprivate static let handledKey = "com.jetty.handled"
 
     private let loader = Loader()
-    private let stateLock = NSLock()
+    private let stateLock = JettyLock()
     private var session: URLSession?
     private var dataTask: URLSessionDataTask?
     private var didFinish = false
@@ -131,13 +131,12 @@ final class JettyURLProtocol: URLProtocol {
     }
 
     private func finish(response: HTTPURLResponse?, error: Error?, blocked: Bool) {
-        stateLock.lock()
-        if didFinish {
-            stateLock.unlock()
-            return
+        let firstFinish = stateLock.withLock { () -> Bool in
+            if didFinish { return false }
+            didFinish = true
+            return true
         }
-        didFinish = true
-        stateLock.unlock()
+        guard firstFinish else { return }
 
         JettyLive.shared.end(id: recordID)
         JettyStore.shared.append(makeRecord(response: response, error: error, blocked: blocked))

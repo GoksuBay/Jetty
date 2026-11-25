@@ -53,7 +53,7 @@ final class JettyLaunchStore {
 
     private let defaults: UserDefaults
     private let key = "jetty.launch"
-    private let lock = NSLock()
+    private let lock = JettyLock()
     let changes = JettySignal()
 
     init(defaults: UserDefaults = .standard) {
@@ -61,14 +61,14 @@ final class JettyLaunchStore {
     }
 
     var options: JettyLaunchOptions {
-        lock.lock()
-        defer { lock.unlock() }
-        guard let data = defaults.data(forKey: key),
-              var decoded = JettyJSONCoding.value(JettyLaunchOptions.self, from: data) else {
-            return .default
+        lock.withLock {
+            guard let data = defaults.data(forKey: key),
+                  var decoded = JettyJSONCoding.value(JettyLaunchOptions.self, from: data) else {
+                return .default
+            }
+            decoded.normalize()
+            return decoded
         }
-        decoded.normalize()
-        return decoded
     }
 
     func save(_ options: JettyLaunchOptions) {
@@ -83,13 +83,14 @@ final class JettyLaunchStore {
     private func write(_ options: JettyLaunchOptions, replacing: Bool) {
         var options = options
         options.normalize()
-        lock.lock()
-        let hasSaved = defaults.data(forKey: key) != nil
-        let shouldWrite = replacing || !hasSaved
-        if shouldWrite, let data = JettyJSONCoding.data(from: options) {
-            defaults.set(data, forKey: key)
+        let shouldWrite = lock.withLock { () -> Bool in
+            let hasSaved = defaults.data(forKey: key) != nil
+            let shouldWrite = replacing || !hasSaved
+            if shouldWrite, let data = JettyJSONCoding.data(from: options) {
+                defaults.set(data, forKey: key)
+            }
+            return shouldWrite
         }
-        lock.unlock()
         if shouldWrite {
             changes.send()
         }
