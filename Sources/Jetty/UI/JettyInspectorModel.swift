@@ -26,6 +26,7 @@ struct JettyModifierState: Equatable {
 
 final class JettyInspectorModel: ObservableObject {
     @Published private(set) var calls: [JettyRecord] = []
+    @Published private(set) var live: [JettyLiveCall] = []
     @Published private(set) var blockedEndpoints: Set<String> = []
     @Published private(set) var modifiers: [String: JettyModifierState] = [:]
 
@@ -37,6 +38,7 @@ final class JettyInspectorModel: ObservableObject {
 
     init() {
         calls = JettyStore.shared.calls()
+        live = JettyLive.shared.current()
         blockedEndpoints = JettyGate.shared.endpoints()
         modifiers = Self.currentModifiers()
         let center = NotificationCenter.default
@@ -46,6 +48,14 @@ final class JettyInspectorModel: ObservableObject {
             queue: .main
         ) { [weak self] _ in
             self?.calls = JettyStore.shared.calls()
+            self?.live = JettyLive.shared.current()
+        })
+        observers.append(center.addObserver(
+            forName: JettyNotification.liveDidChange,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            self?.live = JettyLive.shared.current()
         })
         observers.append(center.addObserver(
             forName: JettyNotification.gateDidChange,

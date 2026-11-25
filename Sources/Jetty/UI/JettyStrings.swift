@@ -74,6 +74,11 @@ enum JettyStrings {
         static let filtered = "Filtered"
         static let all = "All"
         static let noMatches = "No matching requests"
+        static let sending = "Sending"
+
+        static func sendingPercent(_ percent: Int) -> String {
+            "Sending \(percent)%"
+        }
 
         static func endpoints(_ count: Int) -> String {
             "\(count) endpoints"

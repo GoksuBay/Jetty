@@ -93,8 +93,8 @@ struct JettyListView: View {
         _path = path
     }
 
-    private var rows: [JettyRecord] {
-        viewModel.rows(in: model.calls)
+    private var rows: [JettyListEntry] {
+        viewModel.rows(in: model.calls, live: model.live)
     }
 
     var body: some View {
@@ -162,7 +162,7 @@ struct JettyListView: View {
                     row(record)
                 }
             } header: {
-                Text(viewModel.sectionTitle(for: rows))
+                Text(viewModel.sectionTitle(for: rows.count))
             }
         }
         .listStyle(.insetGrouped)
@@ -175,8 +175,9 @@ struct JettyListView: View {
         )
     }
 
-    private func row(_ record: JettyRecord) -> some View {
-        HStack(spacing: 12) {
+    private func row(_ entry: JettyListEntry) -> some View {
+        let record = entry.record
+        return HStack(spacing: 12) {
             JettyPlainButton {
                 path.append(record)
             } label: {
@@ -188,7 +189,11 @@ struct JettyListView: View {
                             monospaced: viewModel.mode == .all,
                             lineLimit: viewModel.mode == .all ? 3 : 2
                         )
-                        JettyRecordMeta(record: record, mark: mark(for: record))
+                        JettyRecordMeta(
+                            record: record,
+                            mark: mark(for: record),
+                            liveStatus: entry.isLive ? entry.statusText : nil
+                        )
                     }
                     Spacer(minLength: 0)
                 }

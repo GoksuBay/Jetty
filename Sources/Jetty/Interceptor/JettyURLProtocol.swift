@@ -27,6 +27,7 @@ final class JettyURLProtocol: URLProtocol {
     private var requestWasModified = false
     private var responseWasModified = false
     private let startedAt = Date()
+    private let recordID = UUID()
 
     override class func canInit(with request: URLRequest) -> Bool {
         guard JettyRuntime.shared.isRunning else { return false }
@@ -73,10 +74,14 @@ final class JettyURLProtocol: URLProtocol {
 
     fileprivate func forward(response: URLResponse) {
         httpResponse = response as? HTTPURLResponse
+        if response.expectedContentLength > 0 {
+            JettyLive.shared.setExpected(id: recordID, bytes: response.expectedContentLength)
+        }
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
     }
 
     fileprivate func forward(data: Data) {
+        JettyLive.shared.addReceived(id: recordID, byteCount: data.count)
         client?.urlProtocol(self, didLoad: data)
         let remaining = JettyLimits.maxCapturedBytes - responsePreview.count
         if remaining > 0 {
@@ -119,6 +124,9 @@ final class JettyURLProtocol: URLProtocol {
         self.session = session
         let task = session.dataTask(with: mutable as URLRequest)
         dataTask = task
+        JettyLive.shared.begin(
+            JettyLiveCall(id: recordID, record: makeRecord(response: nil, error: nil, blocked: false), received: 0, expected: nil)
+        )
         task.resume()
     }
 
@@ -131,6 +139,7 @@ final class JettyURLProtocol: URLProtocol {
         didFinish = true
         stateLock.unlock()
 
+        JettyLive.shared.end(id: recordID)
         JettyStore.shared.append(makeRecord(response: response, error: error, blocked: blocked))
         if let error {
             client?.urlProtocol(self, didFailWithError: error)
@@ -142,7 +151,7 @@ final class JettyURLProtocol: URLProtocol {
     private func makeRecord(response: HTTPURLResponse?, error: Error?, blocked: Bool) -> JettyRecord {
         let source = preparedRequest ?? request
         return JettyRecord(
-            id: UUID(),
+            id: recordID,
             date: startedAt,
             method: (source.httpMethod ?? "GET").uppercased(),
             url: source.url?.absoluteString ?? "",

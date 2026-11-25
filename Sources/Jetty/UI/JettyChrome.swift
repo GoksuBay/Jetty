@@ -131,14 +131,19 @@ struct JettyRecordMeta: View {
     let record: JettyRecord
     /// Leading separator included, for example "  ·  Mock".
     var mark = ""
+    /// Set while the call has not finished. Replaces the status and hides the duration.
+    var liveStatus: String? = nil
 
     var body: some View {
         let time = record.date.formatted(date: .omitted, time: .standard)
-        let rest = record.blocked ? "  ·  \(time)" : "\(mark)  ·  \(record.formattedDuration)  ·  \(time)"
+        let rest = liveStatus != nil || record.blocked
+            ? "  ·  \(time)"
+            : "\(mark)  ·  \(record.formattedDuration)  ·  \(time)"
+        let color: Color = liveStatus == nil ? JettyAppearance.statusColor(for: record) : .blue
         return (
-            Text(record.statusText)
+            Text(liveStatus ?? record.statusText)
                 .font(.system(size: 12, weight: .semibold))
-                .foregroundColor(JettyAppearance.statusColor(for: record))
+                .foregroundColor(color)
             + Text(rest)
                 .font(.caption)
                 .foregroundColor(.secondary)

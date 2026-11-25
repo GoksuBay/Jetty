@@ -17,6 +17,15 @@ struct JettyDetailView: View {
         model.modifierState(for: record.endpointKey)
     }
 
+    /// The stored call once it finishes. Until then, the row that opened this screen.
+    private var current: JettyRecord {
+        model.calls.first { $0.id == record.id } ?? record
+    }
+
+    private var liveCall: JettyLiveCall? {
+        model.live.first { $0.id == record.id }
+    }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
@@ -26,50 +35,50 @@ struct JettyDetailView: View {
                     .foregroundStyle(.secondary)
                     .padding(.top, 10)
                 JettyActionLink(
-                    destination: JettyModifierViewContracts.Route(record: record, kind: .request),
+                    destination: JettyModifierViewContracts.Route(record: current, kind: .request),
                     title: JettyStrings.Modifier.requestTitle,
                     symbol: JettyImages.Detail.modifyRequest,
                     detail: state.requestEnabled ? JettyStrings.Common.on : JettyStrings.Common.off
                 )
                 JettyActionLink(
-                    destination: JettyModifierViewContracts.Route(record: record, kind: .response),
+                    destination: JettyModifierViewContracts.Route(record: current, kind: .response),
                     title: JettyStrings.Modifier.responseTitle,
                     symbol: JettyImages.Detail.modifyResponse,
                     detail: state.responseDetail
                 )
                 JettyActionLink(
-                    destination: JettyHistoryViewContracts.Route(endpointKey: record.endpointKey, title: record.pathText),
+                    destination: JettyHistoryViewContracts.Route(endpointKey: current.endpointKey, title: current.pathText),
                     title: JettyStrings.History.title,
                     symbol: JettyImages.Common.history,
-                    detail: "\(model.history(for: record.endpointKey).count)"
+                    detail: "\(model.history(for: current.endpointKey).count)"
                 )
                 JettyActionButton(title: JettyStrings.Common.copyCurl, symbol: JettyImages.Common.copyCurl) {
-                    JettyClipboard.copy(JettyCurl.command(for: record))
+                    JettyClipboard.copy(JettyCurl.command(for: current))
                     toast.show(JettyStrings.Common.curlCopied)
                 }
                 JettyActionButton(title: JettyStrings.Common.copyURL, symbol: JettyImages.Common.copyURL) {
-                    JettyClipboard.copy(record.url)
+                    JettyClipboard.copy(current.url)
                     toast.show(JettyStrings.Common.urlCopied)
                 }
                 JettyActionLink(
-                    destination: JettyPayloadViewContracts.Route(record: record, kind: .request),
+                    destination: JettyPayloadViewContracts.Route(record: current, kind: .request),
                     title: JettyStrings.Common.seeRequest,
                     symbol: JettyImages.Common.seeRequest
                 )
                 JettyActionLink(
-                    destination: JettyPayloadViewContracts.Route(record: record, kind: .response),
+                    destination: JettyPayloadViewContracts.Route(record: current, kind: .response),
                     title: JettyStrings.Common.seeResponse,
                     symbol: JettyImages.Common.seeResponse
                 )
                 JettyActionButton(title: JettyStrings.Common.copyRequest, symbol: JettyImages.Common.copy) {
-                    JettyClipboard.copy(record.requestDocument)
+                    JettyClipboard.copy(current.requestDocument)
                     toast.show(JettyStrings.Common.requestCopied)
                 }
                 JettyActionButton(title: JettyStrings.Common.copyResponse, symbol: JettyImages.Common.copyFilled) {
-                    JettyClipboard.copy(record.responseDocument)
+                    JettyClipboard.copy(current.responseDocument)
                     toast.show(JettyStrings.Common.responseCopied)
                 }
-                ShareLink(item: JettyCurl.command(for: record)) {
+                ShareLink(item: JettyCurl.command(for: current)) {
                     JettyIconRow(title: JettyStrings.Common.share, symbol: JettyImages.Common.share)
                 }
                 .buttonStyle(.plain)
@@ -99,9 +108,14 @@ struct JettyDetailView: View {
     private var summaryCard: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 8) {
-                JettyBadge(title: record.method, color: JettyAppearance.methodColor(for: record.method))
-                JettyBadge(title: record.statusText, color: JettyAppearance.statusColor(for: record))
-                JettyBadge(title: record.formattedDuration, color: .secondary)
+                JettyBadge(title: current.method, color: JettyAppearance.methodColor(for: current.method))
+                JettyBadge(
+                    title: liveCall?.statusText ?? current.statusText,
+                    color: liveCall == nil ? JettyAppearance.statusColor(for: current) : .blue
+                )
+                if liveCall == nil {
+                    JettyBadge(title: current.formattedDuration, color: .secondary)
+                }
                 if state.requestEnabled {
                     JettyBadge(title: JettyStrings.Common.edited, color: .orange)
                 }
@@ -110,9 +124,9 @@ struct JettyDetailView: View {
                 }
                 Spacer(minLength: 0)
             }
-            Text(record.pathText)
+            Text(current.pathText)
                 .font(.headline)
-            Text(record.url)
+            Text(current.url)
                 .font(.system(size: 12, design: .monospaced))
                 .foregroundStyle(.secondary)
                 .textSelection(.enabled)
@@ -126,7 +140,7 @@ struct JettyDetailView: View {
                         .foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 8)
-                JettyAllowToggle(isOn: model.allowedBinding(for: record.endpointKey))
+                JettyAllowToggle(isOn: model.allowedBinding(for: current.endpointKey))
             }
         }
         .jettyCard()
