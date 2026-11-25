@@ -32,6 +32,10 @@ struct JettyInspectorView: View {
                     JettyModifierView(route: route, model: model)
                         .jettyCloseButton()
                 }
+                .navigationDestination(for: JettyDelayViewContracts.Route.self) { route in
+                    JettyDelayView(route: route, model: model)
+                        .jettyCloseButton()
+                }
                 .navigationDestination(for: JettySetupViewContracts.Route.self) { _ in
                     JettySetupView()
                         .jettyCloseButton()

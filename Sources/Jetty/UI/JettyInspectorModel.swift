@@ -30,6 +30,7 @@ final class JettyInspectorModel: ObservableObject {
     @Published private(set) var live: [JettyLiveCall] = []
     @Published private(set) var blockedEndpoints: Set<String> = []
     @Published private(set) var modifiers: [String: JettyModifierState] = [:]
+    @Published private(set) var delays: [String: JettyDelay] = [:]
 
     private var cancellables = Set<AnyCancellable>()
 
@@ -42,6 +43,7 @@ final class JettyInspectorModel: ObservableObject {
         live = JettyLive.shared.current()
         blockedEndpoints = JettyGate.shared.endpoints()
         modifiers = Self.currentModifiers()
+        delays = JettyDelays.shared.all()
         observe()
     }
 
@@ -65,6 +67,11 @@ final class JettyInspectorModel: ObservableObject {
         JettyModifiers.shared.changes
             .sink { [weak self] _ in
                 self?.modifiers = Self.currentModifiers()
+            }
+            .store(in: &cancellables)
+        JettyDelays.shared.changes
+            .sink { [weak self] _ in
+                self?.delays = JettyDelays.shared.all()
             }
             .store(in: &cancellables)
     }
@@ -91,6 +98,10 @@ final class JettyInspectorModel: ObservableObject {
 
     func modifierState(for endpoint: String) -> JettyModifierState {
         modifiers[endpoint] ?? JettyModifierState()
+    }
+
+    func delay(for endpoint: String) -> JettyDelay {
+        delays[endpoint] ?? JettyDelay()
     }
 
     func allowedBinding(for endpoint: String) -> Binding<Bool> {

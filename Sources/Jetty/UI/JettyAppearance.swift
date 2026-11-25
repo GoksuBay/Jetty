@@ -26,7 +26,10 @@ enum JettyAppearance {
     }
 
     static func statusColor(for record: JettyRecord) -> Color {
-        if record.blocked {
+        if record.urlErrorCode == URLError.Code.cancelled.rawValue {
+            return .secondary
+        }
+        if record.blocked || record.urlErrorCode == URLError.Code.timedOut.rawValue {
             return .orange
         }
         if let code = record.statusCode {

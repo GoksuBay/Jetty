@@ -13,6 +13,7 @@ struct JettyTrafficPlan {
     let request: URLRequest
     let requestModified: Bool
     let responseModified: Bool
+    let timing: JettyDelay?
     let step: Step
 
     enum Step {
@@ -31,6 +32,7 @@ enum JettyTraffic {
                 request: prepared,
                 requestModified: false,
                 responseModified: false,
+                timing: nil,
                 step: .blocked
             )
         }
@@ -42,6 +44,8 @@ enum JettyTraffic {
             requestModified = true
         }
 
+        let timing = JettyDelays.shared.setting(for: endpoint).flatMap { $0.isActive ? $0 : nil }
+
         if let override = JettyModifiers.shared.responseOverride(for: endpoint),
            override.matches(url: prepared.url),
            let url = prepared.url ?? outbound.url,
@@ -51,6 +55,7 @@ enum JettyTraffic {
                 request: outbound,
                 requestModified: requestModified,
                 responseModified: true,
+                timing: timing,
                 step: .mock(mocked.0, mocked.1)
             )
         }
@@ -60,6 +65,7 @@ enum JettyTraffic {
             request: outbound,
             requestModified: requestModified,
             responseModified: false,
+            timing: timing,
             step: .send(outbound)
         )
     }

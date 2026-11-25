@@ -24,6 +24,8 @@ struct JettyRecord: Codable, Equatable, Hashable, Identifiable {
     let sourceEndpointKey: String?
     let requestModified: Bool
     let responseModified: Bool
+    /// `URLError` code when the call failed. Wins over the HTTP status in the list.
+    let urlErrorCode: Int?
 
     init(
         id: UUID,
@@ -40,7 +42,8 @@ struct JettyRecord: Codable, Equatable, Hashable, Identifiable {
         blocked: Bool,
         sourceEndpointKey: String? = nil,
         requestModified: Bool = false,
-        responseModified: Bool = false
+        responseModified: Bool = false,
+        urlErrorCode: Int? = nil
     ) {
         self.id = id
         self.date = date
@@ -57,6 +60,7 @@ struct JettyRecord: Codable, Equatable, Hashable, Identifiable {
         self.sourceEndpointKey = sourceEndpointKey
         self.requestModified = requestModified
         self.responseModified = responseModified
+        self.urlErrorCode = urlErrorCode
     }
 
     var endpointKey: String {
@@ -81,11 +85,17 @@ struct JettyRecord: Codable, Equatable, Hashable, Identifiable {
         if blocked {
             return "Blocked"
         }
+        if urlErrorCode == URLError.Code.cancelled.rawValue {
+            return JettyStrings.Common.cancelled
+        }
+        if urlErrorCode == URLError.Code.timedOut.rawValue {
+            return JettyStrings.Common.timedOut
+        }
         if let statusCode {
             return String(statusCode)
         }
         if errorDescription != nil {
-            return "Failed"
+            return JettyStrings.Common.failed
         }
         return "—"
     }
@@ -110,7 +120,7 @@ struct JettyRecord: Codable, Equatable, Hashable, Identifiable {
     enum CodingKeys: String, CodingKey {
         case id, date, method, url, requestHeaders, requestBody, statusCode
         case responseHeaders, responseBody, errorDescription, duration, blocked
-        case sourceEndpointKey, requestModified, responseModified
+        case sourceEndpointKey, requestModified, responseModified, urlErrorCode
     }
 
     init(from decoder: Decoder) throws {
@@ -130,6 +140,7 @@ struct JettyRecord: Codable, Equatable, Hashable, Identifiable {
         sourceEndpointKey = try container.decodeIfPresent(String.self, forKey: .sourceEndpointKey)
         requestModified = try container.decodeIfPresent(Bool.self, forKey: .requestModified) ?? false
         responseModified = try container.decodeIfPresent(Bool.self, forKey: .responseModified) ?? false
+        urlErrorCode = try container.decodeIfPresent(Int.self, forKey: .urlErrorCode)
     }
 
     func encode(to encoder: Encoder) throws {
@@ -149,6 +160,7 @@ struct JettyRecord: Codable, Equatable, Hashable, Identifiable {
         try container.encodeIfPresent(sourceEndpointKey, forKey: .sourceEndpointKey)
         try container.encode(requestModified, forKey: .requestModified)
         try container.encode(responseModified, forKey: .responseModified)
+        try container.encodeIfPresent(urlErrorCode, forKey: .urlErrorCode)
     }
 }
 

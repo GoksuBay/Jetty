@@ -47,6 +47,12 @@ struct JettyDetailView: View {
                     detail: state.responseDetail
                 )
                 JettyActionLink(
+                    destination: JettyDelayViewContracts.Route(record: current),
+                    title: JettyStrings.Delay.title,
+                    symbol: JettyImages.Detail.delay,
+                    detail: model.delay(for: current.endpointKey).summary
+                )
+                JettyActionLink(
                     destination: JettyHistoryViewContracts.Route(endpointKey: current.endpointKey, title: current.pathText),
                     title: JettyStrings.History.title,
                     symbol: JettyImages.Common.history,
