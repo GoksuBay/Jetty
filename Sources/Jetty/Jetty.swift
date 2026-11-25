@@ -11,6 +11,7 @@ public enum JettyNotification {
     public static let recordsDidChange = Notification.Name("jetty.recordsDidChange")
     public static let gateDidChange = Notification.Name("jetty.gateDidChange")
     public static let modifiersDidChange = Notification.Name("jetty.modifiersDidChange")
+    public static let launchDidChange = Notification.Name("jetty.launchDidChange")
 }
 
 /// Captures URLSession traffic, stores it in UserDefaults, and shows a floating control.
@@ -27,7 +28,10 @@ public enum Jetty {
         JettyRoutes.shared.register(templates)
     }
 
-    public static func start() {
+    /// Starts capture. `launch` is used only when Setup has not saved a choice yet.
+    /// A value already in UserDefaults stays in effect.
+    public static func start(launch: JettyLaunchOptions = .default) {
+        JettyLaunchStore.shared.applyInitial(launch)
         JettySessionHook.install()
         JettyRuntime.shared.start()
     }

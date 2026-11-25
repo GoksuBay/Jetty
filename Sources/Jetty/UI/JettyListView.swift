@@ -32,6 +32,10 @@ struct JettyInspectorView: View {
                     JettyModifierView(route: route, model: model)
                         .jettyCloseButton()
                 }
+                .navigationDestination(for: JettySetupRoute.self) { _ in
+                    JettySetupView()
+                        .jettyCloseButton()
+                }
         }
         .environment(\.jettyClose, { dismiss() })
         .environmentObject(toast)
@@ -134,18 +138,9 @@ struct JettyListView: View {
         }
         .background(Color(.systemGroupedBackground))
         .navigationTitle("Jetty")
-        .navigationBarTitleDisplayMode(.large)
-        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Method, path, or status")
+        .navigationBarTitleDisplayMode(.inline)
         .safeAreaInset(edge: .top, spacing: 0) {
-            Picker("Requests", selection: $mode) {
-                ForEach(JettyListMode.allCases) { item in
-                    Text(item.title).tag(item)
-                }
-            }
-            .pickerStyle(.segmented)
-            .padding(.horizontal, 16)
-            .padding(.vertical, 8)
-            .background(.bar)
+            listHeader
         }
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
@@ -155,6 +150,14 @@ struct JettyListView: View {
                     Image(systemName: "xmark")
                 }
                 .accessibilityLabel("Close")
+            }
+            ToolbarItem(placement: .navigationBarTrailing) {
+                Button {
+                    path.append(JettySetupRoute())
+                } label: {
+                    Image(systemName: "gearshape")
+                }
+                .accessibilityLabel("Setup")
             }
             ToolbarItem(placement: .primaryAction) {
                 Button("Clear") {
@@ -171,6 +174,41 @@ struct JettyListView: View {
         } message: {
             Text("Blocked endpoints and modifiers are cleared too.")
         }
+    }
+
+    private var listHeader: some View {
+        VStack(spacing: 8) {
+            Picker("Requests", selection: $mode) {
+                ForEach(JettyListMode.allCases) { item in
+                    Text(item.title).tag(item)
+                }
+            }
+            .pickerStyle(.segmented)
+            HStack(spacing: 8) {
+                Image(systemName: "magnifyingglass")
+                    .foregroundStyle(.secondary)
+                TextField("Method, path, or status", text: $query)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                if !query.isEmpty {
+                    Button {
+                        query = ""
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .foregroundStyle(.secondary)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Clear search")
+                }
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 8)
+            .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 8)
+        .frame(maxWidth: .infinity)
+        .background(.bar)
     }
 
     private var recordList: some View {

@@ -37,7 +37,7 @@ final class JettyIndicator {
 }
 
 /// Full-screen window that only accepts touches on the floating control.
-private final class JettyPassThroughWindow: UIWindow {
+final class JettyPassThroughWindow: UIWindow {
     override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
         let hit = super.hitTest(point, with: event)
         return hit == rootViewController?.view ? nil : hit
@@ -91,6 +91,7 @@ private final class JettyIndicatorViewController: UIViewController {
             }
         }
         clampPosition()
+        snapToNearestSide(animated: false)
     }
 
     private func configureButton() {
@@ -135,10 +136,27 @@ private final class JettyIndicatorViewController: UIViewController {
         topConstraint.constant = min(max(topConstraint.constant, minY), maxY)
     }
 
+    /// Horizontal rest position is the nearer side. The vertical position stays where it was released.
+    private func snapToNearestSide(animated: Bool) {
+        guard let leadingConstraint, let topConstraint else { return }
+        let width = iconButton.bounds.width
+        guard width > 0 else { return }
+        let insets = view.safeAreaInsets
+        let minX = insets.left + 8
+        let maxX = max(minX, view.bounds.width - insets.right - width - 8)
+        let centerX = leadingConstraint.constant + width / 2
+        leadingConstraint.constant = centerX < view.bounds.midX ? minX : maxX
+        let apply = { self.view.layoutIfNeeded() }
+        if animated {
+            UIView.animate(withDuration: 0.22, delay: 0, options: [.curveEaseOut, .allowUserInteraction], animations: apply)
+        } else {
+            apply()
+        }
+        JettyIndicatorPosition.save(x: leadingConstraint.constant, y: topConstraint.constant)
+    }
+
     @objc private func openList() {
-        let host = UIHostingController(rootView: JettyInspectorView())
-        host.modalPresentationStyle = .fullScreen
-        present(host, animated: true)
+        JettyPresenter.open()
     }
 
     @objc private func handlePan(_ gesture: UIPanGestureRecognizer) {
@@ -149,7 +167,7 @@ private final class JettyIndicatorViewController: UIViewController {
         gesture.setTranslation(.zero, in: view)
         clampPosition()
         if gesture.state == .ended || gesture.state == .cancelled {
-            JettyIndicatorPosition.save(x: leadingConstraint.constant, y: topConstraint.constant)
+            snapToNearestSide(animated: true)
         }
     }
 }

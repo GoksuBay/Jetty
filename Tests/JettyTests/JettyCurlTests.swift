@@ -47,6 +47,13 @@ final class JettyCurlTests: XCTestCase {
         XCTAssertEqual(kinds("null"), [.keyword])
     }
 
+    func testFindsBodyMatchesWithoutCase() {
+        let text = "{\n  \"Flight\" : \"flight123\"\n}"
+        let ranges = JettyJSONHighlight.matchRanges(in: text, query: "flight")
+        XCTAssertEqual(ranges.map { String(text[$0]) }, ["Flight", "flight"])
+        XCTAssertTrue(JettyJSONHighlight.matchRanges(in: text, query: "  ").isEmpty)
+    }
+
     func testHeaderNameAndValueUseSeparateColors() {
         let text = JettyHeaderHighlight.attributed(["Accept": "application/json"])
         var nameColor: Color?

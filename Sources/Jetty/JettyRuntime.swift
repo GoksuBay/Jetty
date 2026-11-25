@@ -15,6 +15,7 @@ final class JettyRuntime {
     private var running = false
     private var indicator: JettyIndicator?
     private var sceneObserver: NSObjectProtocol?
+    private var launchObserver: NSObjectProtocol?
 
     private init() {}
 
@@ -31,7 +32,8 @@ final class JettyRuntime {
 
         DispatchQueue.main.async { [weak self] in
             self?.observeScenesIfNeeded()
-            self?.attachIndicator()
+            self?.observeLaunchIfNeeded()
+            self?.applyLaunch()
         }
     }
 
@@ -46,9 +48,39 @@ final class JettyRuntime {
                 NotificationCenter.default.removeObserver(sceneObserver)
                 self.sceneObserver = nil
             }
+            if let launchObserver = self.launchObserver {
+                NotificationCenter.default.removeObserver(launchObserver)
+                self.launchObserver = nil
+            }
+            JettyTapMonitor.shared.apply(enabled: false, count: 3)
+            JettyPresenter.reset()
             self.indicator?.hide()
             self.indicator = nil
         }
+    }
+
+    private func observeLaunchIfNeeded() {
+        guard launchObserver == nil else { return }
+        launchObserver = NotificationCenter.default.addObserver(
+            forName: JettyNotification.launchDidChange,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            self?.applyLaunch()
+        }
+    }
+
+    private func applyLaunch() {
+        guard isRunning else { return }
+        let options = JettyLaunchStore.shared.options
+        if options.buttonEnabled {
+            attachIndicator()
+        } else {
+            indicator?.hide()
+            indicator = nil
+        }
+        JettyMotionHook.install()
+        JettyTapMonitor.shared.apply(enabled: options.tapEnabled, count: options.tapCount)
     }
 
     private func observeScenesIfNeeded() {
@@ -58,7 +90,7 @@ final class JettyRuntime {
             object: nil,
             queue: .main
         ) { [weak self] _ in
-            self?.attachIndicator()
+            self?.applyLaunch()
         }
     }
 

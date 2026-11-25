@@ -167,6 +167,40 @@ final class JettyOverrideTests: XCTestCase {
         XCTAssertFalse(override.matches(url: other))
     }
 
+    func testResetResponseRestoresHeadersAndBody() {
+        let record = JettyRecord(
+            id: UUID(),
+            date: Date(),
+            method: "GET",
+            url: "https://example.com/loadsheet/signed/flight123",
+            requestHeaders: [:],
+            requestBody: nil,
+            statusCode: 200,
+            responseHeaders: ["Content-Type": "application/json"],
+            responseBody: "{\"ok\":true}",
+            errorDescription: nil,
+            duration: 0.1,
+            blocked: false
+        )
+        let rule = JettyParameterRule(id: UUID(), name: "flightNumber", value: "flight123")
+        let edited = JettyResponseOverride(
+            enabled: true,
+            statusCode: 403,
+            headers: [JettyHeaderField(id: UUID(), name: "X-Test", value: "1")],
+            body: "changed",
+            parameters: [rule]
+        )
+
+        let restored = edited.restoringContent(from: record)
+
+        XCTAssertTrue(restored.enabled)
+        XCTAssertEqual(restored.statusCode, 403)
+        XCTAssertEqual(restored.parameters, [rule])
+        XCTAssertEqual(restored.body, "{\"ok\":true}")
+        XCTAssertEqual(restored.headers.map(\.name), ["Content-Type"])
+        XCTAssertEqual(restored.headers.map(\.value), ["application/json"])
+    }
+
     func testEmptyParameterMatchesEveryCall() {
         JettyRoutes.shared.reset()
         defer { JettyRoutes.shared.reset() }

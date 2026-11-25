@@ -87,6 +87,15 @@ struct JettyResponseOverride: Codable, Equatable, Hashable {
         }
     }
 
+    /// Puts this override's headers and body back on the captured response. The switch, status, and parameter rules stay.
+    func restoringContent(from record: JettyRecord) -> JettyResponseOverride {
+        let original = Self.seeded(from: record)
+        var copy = self
+        copy.headers = original.headers
+        copy.body = original.body
+        return copy
+    }
+
     static func seeded(from record: JettyRecord) -> JettyResponseOverride {
         JettyResponseOverride(
             enabled: false,
