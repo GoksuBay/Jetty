@@ -54,6 +54,7 @@ final class JettyLaunchStore {
     private let defaults: UserDefaults
     private let key = "jetty.launch"
     private let lock = NSLock()
+    let changes = JettySignal()
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -90,7 +91,7 @@ final class JettyLaunchStore {
         }
         lock.unlock()
         if shouldWrite {
-            NotificationCenter.default.post(name: JettyNotification.launchDidChange, object: nil)
+            changes.send()
         }
     }
 }

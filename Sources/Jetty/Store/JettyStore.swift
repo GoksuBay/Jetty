@@ -17,6 +17,7 @@ final class JettyStore {
     private let limit: Int
     private let historyLimit: Int
     private let lock = NSLock()
+    let changes = JettySignal()
 
     init(
         defaults: UserDefaults = .standard,
@@ -52,7 +53,7 @@ final class JettyStore {
         items.insert(trimmed(record), at: 0)
         save(capped(items))
         lock.unlock()
-        NotificationCenter.default.post(name: JettyNotification.recordsDidChange, object: nil)
+        changes.send()
     }
 
     func delete(id: UUID) {
@@ -71,7 +72,7 @@ final class JettyStore {
         lock.lock()
         defaults.removeObject(forKey: key)
         lock.unlock()
-        NotificationCenter.default.post(name: JettyNotification.recordsDidChange, object: nil)
+        changes.send()
     }
 
     private func mutate(_ change: (inout [JettyRecord]) -> Void) {
@@ -80,7 +81,7 @@ final class JettyStore {
         change(&items)
         save(items)
         lock.unlock()
-        NotificationCenter.default.post(name: JettyNotification.recordsDidChange, object: nil)
+        changes.send()
     }
 
     /// Newest calls stay. One endpoint cannot fill the whole log.

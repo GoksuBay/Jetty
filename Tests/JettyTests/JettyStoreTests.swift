@@ -5,6 +5,7 @@
 //  Created by Goksu Bayram on 21.10.2026.
 //
 
+import Combine
 import XCTest
 @testable import Jetty
 
@@ -23,6 +24,22 @@ final class JettyStoreTests: XCTestCase {
         defaults.removePersistentDomain(forName: suiteName)
         defaults = nil
         super.tearDown()
+    }
+
+    func testAppendPublishesOnTheMainQueue() {
+        let store = JettyStore(defaults: defaults, limit: 5)
+        let finished = expectation(description: "changed")
+        var calledOnMain = false
+        let subscription = store.changes.sink { _ in
+            calledOnMain = Thread.isMainThread
+            finished.fulfill()
+        }
+
+        store.append(makeRecord(url: "https://example.com/a"))
+        wait(for: [finished], timeout: 1)
+
+        XCTAssertTrue(calledOnMain)
+        subscription.cancel()
     }
 
     func testNewestRecordIsFirst() {

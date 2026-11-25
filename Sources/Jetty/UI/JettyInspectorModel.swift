@@ -5,6 +5,7 @@
 //  Created by Goksu Bayram on 21.10.2026.
 //
 
+import Combine
 import Foundation
 import SwiftUI
 
@@ -30,7 +31,7 @@ final class JettyInspectorModel: ObservableObject {
     @Published private(set) var blockedEndpoints: Set<String> = []
     @Published private(set) var modifiers: [String: JettyModifierState] = [:]
 
-    private var observers: [NSObjectProtocol] = []
+    private var cancellables = Set<AnyCancellable>()
 
     var records: [JettyRecord] {
         calls.uniqueByEndpoint()
@@ -41,41 +42,31 @@ final class JettyInspectorModel: ObservableObject {
         live = JettyLive.shared.current()
         blockedEndpoints = JettyGate.shared.endpoints()
         modifiers = Self.currentModifiers()
-        let center = NotificationCenter.default
-        observers.append(center.addObserver(
-            forName: JettyNotification.recordsDidChange,
-            object: nil,
-            queue: .main
-        ) { [weak self] _ in
-            self?.calls = JettyStore.shared.calls()
-            self?.live = JettyLive.shared.current()
-        })
-        observers.append(center.addObserver(
-            forName: JettyNotification.liveDidChange,
-            object: nil,
-            queue: .main
-        ) { [weak self] _ in
-            self?.live = JettyLive.shared.current()
-        })
-        observers.append(center.addObserver(
-            forName: JettyNotification.gateDidChange,
-            object: nil,
-            queue: .main
-        ) { [weak self] _ in
-            self?.blockedEndpoints = JettyGate.shared.endpoints()
-        })
-        observers.append(center.addObserver(
-            forName: JettyNotification.modifiersDidChange,
-            object: nil,
-            queue: .main
-        ) { [weak self] _ in
-            self?.modifiers = Self.currentModifiers()
-        })
+        observe()
     }
 
-    deinit {
-        let center = NotificationCenter.default
-        observers.forEach(center.removeObserver)
+    private func observe() {
+        JettyStore.shared.changes
+            .sink { [weak self] _ in
+                self?.calls = JettyStore.shared.calls()
+                self?.live = JettyLive.shared.current()
+            }
+            .store(in: &cancellables)
+        JettyLive.shared.changes
+            .sink { [weak self] _ in
+                self?.live = JettyLive.shared.current()
+            }
+            .store(in: &cancellables)
+        JettyGate.shared.changes
+            .sink { [weak self] _ in
+                self?.blockedEndpoints = JettyGate.shared.endpoints()
+            }
+            .store(in: &cancellables)
+        JettyModifiers.shared.changes
+            .sink { [weak self] _ in
+                self?.modifiers = Self.currentModifiers()
+            }
+            .store(in: &cancellables)
     }
 
     func history(for endpointKey: String) -> [JettyRecord] {

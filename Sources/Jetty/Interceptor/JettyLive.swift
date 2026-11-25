@@ -38,6 +38,7 @@ final class JettyLive {
     private var calls: [UUID: JettyLiveCall] = [:]
     private var order: [UUID] = []
     private var publishedPercent: [UUID: Int] = [:]
+    let changes = JettySignal()
 
     func begin(_ call: JettyLiveCall) {
         lock.lock()
@@ -104,13 +105,6 @@ final class JettyLive {
     }
 
     private func publish() {
-        let post = {
-            NotificationCenter.default.post(name: JettyNotification.liveDidChange, object: nil)
-        }
-        if Thread.isMainThread {
-            post()
-        } else {
-            DispatchQueue.main.async(execute: post)
-        }
+        changes.send()
     }
 }

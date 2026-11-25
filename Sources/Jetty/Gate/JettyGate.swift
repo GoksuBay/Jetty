@@ -175,6 +175,7 @@ final class JettyGate {
     private let defaults: UserDefaults
     private let key = "jetty.blockedEndpoints"
     private let lock = NSLock()
+    let changes = JettySignal()
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -202,14 +203,14 @@ final class JettyGate {
         }
         defaults.set(Array(endpoints), forKey: key)
         lock.unlock()
-        NotificationCenter.default.post(name: JettyNotification.gateDidChange, object: nil)
+        changes.send()
     }
 
     func clear() {
         lock.lock()
         defaults.removeObject(forKey: key)
         lock.unlock()
-        NotificationCenter.default.post(name: JettyNotification.gateDidChange, object: nil)
+        changes.send()
     }
 
     private func blockedEndpoints() -> Set<String> {

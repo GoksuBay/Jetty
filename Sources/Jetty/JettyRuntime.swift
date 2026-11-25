@@ -5,6 +5,7 @@
 //  Created by Goksu Bayram on 21.10.2026.
 //
 
+import Combine
 import Foundation
 import UIKit
 
@@ -14,8 +15,8 @@ final class JettyRuntime {
     private let lock = NSLock()
     private var running = false
     private var indicator: JettyIndicator?
-    private var sceneObserver: NSObjectProtocol?
-    private var launchObserver: NSObjectProtocol?
+    private var sceneCancellable: AnyCancellable?
+    private var launchCancellable: AnyCancellable?
 
     private init() {}
 
@@ -44,14 +45,8 @@ final class JettyRuntime {
 
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
-            if let sceneObserver = self.sceneObserver {
-                NotificationCenter.default.removeObserver(sceneObserver)
-                self.sceneObserver = nil
-            }
-            if let launchObserver = self.launchObserver {
-                NotificationCenter.default.removeObserver(launchObserver)
-                self.launchObserver = nil
-            }
+            self.sceneCancellable = nil
+            self.launchCancellable = nil
             JettyTapMonitor.shared.apply(enabled: false, count: 3)
             JettyPresenter.reset()
             self.indicator?.hide()
@@ -60,14 +55,11 @@ final class JettyRuntime {
     }
 
     private func observeLaunchIfNeeded() {
-        guard launchObserver == nil else { return }
-        launchObserver = NotificationCenter.default.addObserver(
-            forName: JettyNotification.launchDidChange,
-            object: nil,
-            queue: .main
-        ) { [weak self] _ in
-            self?.applyLaunch()
-        }
+        guard launchCancellable == nil else { return }
+        launchCancellable = JettyLaunchStore.shared.changes
+            .sink { [weak self] _ in
+                self?.applyLaunch()
+            }
     }
 
     private func applyLaunch() {
@@ -84,14 +76,13 @@ final class JettyRuntime {
     }
 
     private func observeScenesIfNeeded() {
-        guard sceneObserver == nil else { return }
-        sceneObserver = NotificationCenter.default.addObserver(
-            forName: UIScene.didActivateNotification,
-            object: nil,
-            queue: .main
-        ) { [weak self] _ in
-            self?.applyLaunch()
-        }
+        guard sceneCancellable == nil else { return }
+        sceneCancellable = NotificationCenter.default
+            .publisher(for: UIScene.didActivateNotification)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                self?.applyLaunch()
+            }
     }
 
     private func attachIndicator() {

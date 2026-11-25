@@ -15,6 +15,7 @@ final class JettyModifiers {
     private let requestKey = "jetty.requestOverrides"
     private let responseKey = "jetty.responseOverrides"
     private let lock = NSLock()
+    let changes = JettySignal()
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -61,7 +62,7 @@ final class JettyModifiers {
         defaults.removeObject(forKey: requestKey)
         defaults.removeObject(forKey: responseKey)
         lock.unlock()
-        NotificationCenter.default.post(name: JettyNotification.modifiersDidChange, object: nil)
+        changes.send()
     }
 
     private func update<Value: Codable>(
@@ -76,7 +77,7 @@ final class JettyModifiers {
             defaults.set(data, forKey: key)
         }
         lock.unlock()
-        NotificationCenter.default.post(name: JettyNotification.modifiersDidChange, object: nil)
+        changes.send()
     }
 
     private func load<Value: Codable>(_: Value.Type, key: String) -> [String: Value] {

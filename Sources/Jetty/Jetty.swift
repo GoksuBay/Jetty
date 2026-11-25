@@ -7,14 +7,6 @@
 
 import Foundation
 
-public enum JettyNotification {
-    public static let recordsDidChange = Notification.Name("jetty.recordsDidChange")
-    public static let liveDidChange = Notification.Name("jetty.liveDidChange")
-    public static let gateDidChange = Notification.Name("jetty.gateDidChange")
-    public static let modifiersDidChange = Notification.Name("jetty.modifiersDidChange")
-    public static let launchDidChange = Notification.Name("jetty.launchDidChange")
-}
-
 /// Captures URLSession traffic, stores it in UserDefaults, and shows a floating control.
 ///
 /// Call `start()` once, before the first `URLSession` or Moya provider is created.
