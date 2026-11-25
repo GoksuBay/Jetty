@@ -97,6 +97,16 @@ struct JettyRecord: Codable, Equatable, Hashable, Identifiable {
         return String(format: "%.2f s", duration)
     }
 
+    var modificationMark: String? {
+        if responseModified {
+            return "Mock"
+        }
+        if requestModified {
+            return "Edited"
+        }
+        return nil
+    }
+
     func summary(time: String) -> String {
         if blocked {
             return "\(method) · Blocked · \(time)"

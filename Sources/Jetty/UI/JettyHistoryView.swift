@@ -27,15 +27,7 @@ struct JettyHistoryView: View {
     var body: some View {
         Group {
             if calls.isEmpty {
-                VStack(spacing: 10) {
-                    Image(systemName: "clock.arrow.circlepath")
-                        .font(.system(size: 34))
-                        .foregroundStyle(.tertiary)
-                    Text("No requests yet")
-                        .font(.body)
-                        .foregroundStyle(.secondary)
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                JettyEmptyState(symbol: "clock.arrow.circlepath", title: "No requests yet")
             } else {
                 List {
                     Section {
@@ -58,7 +50,7 @@ struct JettyHistoryView: View {
                 .listStyle(.insetGrouped)
             }
         }
-        .background(Color(.systemGroupedBackground))
+        .jettyScreen()
         .navigationTitle("Request history")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -104,7 +96,7 @@ struct JettyHistoryView: View {
 
     private func meta(_ record: JettyRecord) -> some View {
         let time = record.date.formatted(date: .omitted, time: .standard)
-        let mark = record.responseModified ? "  ·  Mock" : (record.requestModified ? "  ·  Edited" : "")
+        let mark = record.modificationMark.map { "  ·  \($0)" } ?? ""
         let rest = record.blocked ? "  ·  \(time)" : "\(mark)  ·  \(record.formattedDuration)  ·  \(time)"
         return (
             Text(record.statusText)

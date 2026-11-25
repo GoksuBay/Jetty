@@ -41,14 +41,9 @@ struct JettyInspectorView: View {
         .environmentObject(toast)
         .overlay(alignment: .bottom) {
             if let message = toast.message {
-                Text(message)
-                    .font(.subheadline)
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 10)
-                    .background(.black.opacity(0.86), in: Capsule())
-                    .padding(.bottom, 20)
-                    .transition(.opacity)
+                JettyToastBanner(message: message)
+                    .padding(.bottom, 24)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
         .animation(.easeInOut(duration: 0.2), value: toast.message)
@@ -87,56 +82,28 @@ private extension View {
     }
 }
 
-private enum JettyListMode: String, CaseIterable, Identifiable {
-    case filtered
-    case all
-
-    var id: String { rawValue }
-
-    var title: String {
-        switch self {
-        case .filtered: "Filtered"
-        case .all: "All"
-        }
-    }
-}
-
 struct JettyListView: View {
-    @ObservedObject var model: JettyInspectorModel
+    @StateObject private var viewModel: JettyListViewModel
     @Binding var path: NavigationPath
 
     @Environment(\.dismiss) private var dismiss
     @EnvironmentObject private var toast: JettyToastCenter
-    @State private var query = ""
     @State private var confirmClear = false
-    @State private var mode: JettyListMode = .filtered
 
-    private var source: [JettyRecord] {
-        mode == .filtered ? model.records : model.calls
-    }
-
-    private var filtered: [JettyRecord] {
-        let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty else { return source }
-        return source.filter { record in
-            record.pathText.localizedCaseInsensitiveContains(text)
-                || record.url.localizedCaseInsensitiveContains(text)
-                || record.method.localizedCaseInsensitiveContains(text)
-                || record.statusText.localizedCaseInsensitiveContains(text)
-        }
+    init(model: JettyInspectorModel, path: Binding<NavigationPath>) {
+        _viewModel = StateObject(wrappedValue: JettyListViewModel(model: model))
+        _path = path
     }
 
     var body: some View {
-        let _ = model.gateTick
-        let _ = model.modifierTick
         Group {
-            if filtered.isEmpty {
+            if viewModel.records.isEmpty {
                 emptyState
             } else {
                 recordList
             }
         }
-        .background(Color(.systemGroupedBackground))
+        .jettyScreen()
         .navigationTitle("Jetty")
         .navigationBarTitleDisplayMode(.inline)
         .safeAreaInset(edge: .top, spacing: 0) {
@@ -163,7 +130,7 @@ struct JettyListView: View {
                 Button("Clear") {
                     confirmClear = true
                 }
-                .disabled(model.records.isEmpty)
+                .disabled(!viewModel.canClear)
             }
         }
         .alert("Clear requests?", isPresented: $confirmClear) {
@@ -177,65 +144,47 @@ struct JettyListView: View {
     }
 
     private var listHeader: some View {
-        VStack(spacing: 8) {
-            Picker("Requests", selection: $mode) {
+        VStack(spacing: 10) {
+            Picker("Requests", selection: $viewModel.mode) {
                 ForEach(JettyListMode.allCases) { item in
                     Text(item.title).tag(item)
                 }
             }
             .pickerStyle(.segmented)
-            HStack(spacing: 8) {
-                Image(systemName: "magnifyingglass")
-                    .foregroundStyle(.secondary)
-                TextField("Method, path, or status", text: $query)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                if !query.isEmpty {
+            JettySearchField(prompt: "Method, path, or status", text: $viewModel.query) {
+                if !viewModel.query.isEmpty {
                     Button {
-                        query = ""
+                        viewModel.query = ""
                     } label: {
                         Image(systemName: "xmark.circle.fill")
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(.tertiary)
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("Clear search")
                 }
             }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 8)
-            .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 8)
-        .frame(maxWidth: .infinity)
-        .background(.bar)
+        .jettyBar()
     }
 
     private var recordList: some View {
         List {
             Section {
-                ForEach(filtered) { record in
+                ForEach(viewModel.records) { record in
                     row(record)
                 }
             } header: {
-                Text(mode == .filtered ? "\(filtered.count) endpoints" : "\(filtered.count) requests")
+                Text(viewModel.sectionTitle)
             }
         }
         .listStyle(.insetGrouped)
     }
 
     private var emptyState: some View {
-        VStack(spacing: 10) {
-            Image(systemName: "network")
-                .font(.system(size: 34))
-                .foregroundStyle(.tertiary)
-            Text(query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "No requests yet" : "No matching requests")
-                .font(.body)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-        }
-        .padding(.horizontal, 32)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        JettyEmptyState(
+            symbol: "network",
+            title: viewModel.emptyTitle
+        )
     }
 
     private func row(_ record: JettyRecord) -> some View {
@@ -246,10 +195,10 @@ struct JettyListView: View {
                 HStack(spacing: 12) {
                     methodBadge(record.method)
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(mode == .all ? record.url : record.pathText)
-                            .font(mode == .all ? .system(size: 13, design: .monospaced) : .subheadline)
+                        Text(viewModel.mode == .all ? record.url : record.pathText)
+                            .font(viewModel.mode == .all ? .system(size: 13, design: .monospaced) : .subheadline)
                             .foregroundStyle(.primary)
-                            .lineLimit(mode == .all ? 3 : 2)
+                            .lineLimit(viewModel.mode == .all ? 3 : 2)
                             .multilineTextAlignment(.leading)
                         meta(record)
                     }
@@ -258,8 +207,8 @@ struct JettyListView: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.borderless)
-            if mode == .filtered {
-                Toggle("Allow request", isOn: allowed(record))
+            if viewModel.mode == .filtered {
+                Toggle("Allow request", isOn: viewModel.allows(record))
                     .labelsHidden()
                     .tint(.green)
             }
@@ -297,16 +246,13 @@ struct JettyListView: View {
 
     private func methodBadge(_ method: String) -> some View {
         let color = JettyAppearance.methodColor(for: method)
-        return Text(method)
-            .font(.system(size: 11, weight: .bold))
-            .foregroundStyle(color)
-            .frame(width: 58, height: 26)
-            .background(color.opacity(0.16), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        return JettyBadge(title: method, color: color)
+            .frame(width: 64)
     }
 
     private func meta(_ record: JettyRecord) -> some View {
         let time = record.date.formatted(date: .omitted, time: .standard)
-        let mark = mode == .all ? callMark(record) : (model.activeModifierLabel(record.endpointKey).map { "  ·  \($0)" } ?? "")
+        let mark = viewModel.mark(for: record)
         let rest = record.blocked ? "  ·  \(time)" : "\(mark)  ·  \(record.formattedDuration)  ·  \(time)"
         return (
             Text(record.statusText)
@@ -317,22 +263,5 @@ struct JettyListView: View {
                 .foregroundColor(.secondary)
         )
         .lineLimit(1)
-    }
-
-    private func callMark(_ record: JettyRecord) -> String {
-        if record.responseModified {
-            return "  ·  Mock"
-        }
-        if record.requestModified {
-            return "  ·  Edited"
-        }
-        return ""
-    }
-
-    private func allowed(_ record: JettyRecord) -> Binding<Bool> {
-        Binding(
-            get: { model.isAllowed(record.endpointKey) },
-            set: { model.setAllowed($0, endpoint: record.endpointKey) }
-        )
     }
 }

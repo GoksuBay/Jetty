@@ -8,15 +8,18 @@
 import SwiftUI
 
 struct JettyDetailView: View {
-    let record: JettyRecord
-
-    @ObservedObject var model: JettyInspectorModel
+    @StateObject private var viewModel: JettyDetailViewModel
     @Binding var path: NavigationPath
     @EnvironmentObject private var toast: JettyToastCenter
 
+    init(record: JettyRecord, model: JettyInspectorModel, path: Binding<NavigationPath>) {
+        _viewModel = StateObject(wrappedValue: JettyDetailViewModel(record: record, model: model))
+        _path = path
+    }
+
+    private var record: JettyRecord { viewModel.record }
+
     var body: some View {
-        let _ = model.gateTick
-        let _ = model.modifierTick
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 summaryCard
@@ -28,7 +31,7 @@ struct JettyDetailView: View {
                     actionLabel(
                         "Modify Request",
                         symbol: "square.and.pencil",
-                        detail: model.requestOverrideEnabled(record.endpointKey) ? "On" : "Off"
+                        detail: viewModel.requestDetail
                     )
                 }
                 .buttonStyle(.plain)
@@ -36,7 +39,7 @@ struct JettyDetailView: View {
                     actionLabel(
                         "Modify Response",
                         symbol: "arrow.down.doc",
-                        detail: model.responseModifierDetail(record.endpointKey)
+                        detail: viewModel.responseDetail
                     )
                 }
                 .buttonStyle(.plain)
@@ -44,7 +47,7 @@ struct JettyDetailView: View {
                     actionLabel(
                         "Request history",
                         symbol: "clock.arrow.circlepath",
-                        detail: "\(model.history(for: record.endpointKey).count)"
+                        detail: "\(viewModel.historyCount)"
                     )
                 }
                 .buttonStyle(.plain)
@@ -83,7 +86,7 @@ struct JettyDetailView: View {
             .frame(maxWidth: 680)
             .frame(maxWidth: .infinity)
         }
-        .background(Color(.systemGroupedBackground))
+        .jettyScreen()
         .navigationTitle("Details")
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden(true)
@@ -103,14 +106,14 @@ struct JettyDetailView: View {
     private var summaryCard: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 8) {
-                capsule(record.method, color: JettyAppearance.methodColor(for: record.method))
-                capsule(record.statusText, color: JettyAppearance.statusColor(for: record))
-                capsule(record.formattedDuration, color: .secondary)
-                if model.requestOverrideEnabled(record.endpointKey) {
-                    capsule("Edited", color: .orange)
+                JettyBadge(title: record.method, color: JettyAppearance.methodColor(for: record.method))
+                JettyBadge(title: record.statusText, color: JettyAppearance.statusColor(for: record))
+                JettyBadge(title: record.formattedDuration, color: .secondary)
+                if viewModel.showsEdited {
+                    JettyBadge(title: "Edited", color: .orange)
                 }
-                if model.responseOverrideEnabled(record.endpointKey) {
-                    capsule("Mock", color: .purple)
+                if viewModel.showsMock {
+                    JettyBadge(title: "Mock", color: .purple)
                 }
                 Spacer(minLength: 0)
             }
@@ -130,57 +133,22 @@ struct JettyDetailView: View {
                         .foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 8)
-                Toggle("Allow request", isOn: allowed)
+                Toggle("Allow request", isOn: viewModel.allowed)
                     .labelsHidden()
                     .tint(.green)
             }
         }
-        .padding(16)
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-    }
-
-    private var allowed: Binding<Bool> {
-        Binding(
-            get: { model.isAllowed(record.endpointKey) },
-            set: { model.setAllowed($0, endpoint: record.endpointKey) }
-        )
-    }
-
-    private func capsule(_ text: String, color: Color) -> some View {
-        Text(text)
-            .font(.system(size: 12, weight: .bold))
-            .foregroundStyle(color)
-            .padding(.horizontal, 8)
-            .padding(.vertical, 5)
-            .background(color.opacity(0.16), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .jettyCard()
     }
 
     private func actionButton(_ title: String, symbol: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            actionLabel(title, symbol: symbol)
+            JettyIconRow(title: title, symbol: symbol)
         }
         .buttonStyle(.plain)
     }
 
     private func actionLabel(_ title: String, symbol: String, detail: String? = nil) -> some View {
-        HStack(spacing: 12) {
-            Image(systemName: symbol)
-                .font(.body.weight(.semibold))
-                .frame(width: 24)
-            Text(title)
-                .font(.body)
-            Spacer(minLength: 0)
-            if let detail {
-                Text(detail)
-                    .font(.body)
-                    .foregroundStyle(.secondary)
-            }
-            Image(systemName: "chevron.right")
-                .font(.footnote.weight(.semibold))
-                .foregroundStyle(.tertiary)
-        }
-        .padding(16)
-        .foregroundStyle(.primary)
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        JettyIconRow(title: title, symbol: symbol, detail: detail)
     }
 }

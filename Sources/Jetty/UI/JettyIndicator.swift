@@ -99,7 +99,10 @@ private final class JettyIndicatorViewController: UIViewController {
         iconButton.backgroundColor = UIColor(white: 0.12, alpha: 0.94)
         iconButton.overrideUserInterfaceStyle = .dark
         iconButton.tintColor = .white
-        iconButton.setImage(UIImage(systemName: "network"), for: .normal)
+        let symbol = UIImage.SymbolConfiguration(pointSize: 18, weight: .semibold)
+        iconButton.setImage(UIImage(systemName: "network", withConfiguration: symbol), for: .normal)
+        iconButton.layer.borderWidth = 1
+        iconButton.layer.borderColor = UIColor.white.withAlphaComponent(0.28).cgColor
         iconButton.accessibilityLabel = "Jetty"
         iconButton.layer.cornerCurve = .continuous
         iconButton.layer.shadowColor = UIColor.black.cgColor

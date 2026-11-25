@@ -10,21 +10,17 @@ import SwiftUI
 struct JettySetupRoute: Hashable {}
 
 struct JettySetupView: View {
+    @StateObject private var viewModel = JettySetupViewModel()
     @EnvironmentObject private var toast: JettyToastCenter
-    @State private var settings: JettyLaunchOptions
-
-    init() {
-        _settings = State(initialValue: JettyLaunchStore.shared.options)
-    }
 
     var body: some View {
         List {
             Section {
                 Toggle("Shake", isOn: binding(\.shakeEnabled))
                 Toggle("Tap the screen", isOn: binding(\.tapEnabled))
-                if settings.tapEnabled {
+                if viewModel.settings.tapEnabled {
                     Stepper(value: tapCount, in: 2 ... 10) {
-                        Text("\(settings.tapCount) taps")
+                        Text("\(viewModel.settings.tapCount) taps")
                     }
                 }
                 Toggle("Floating button", isOn: binding(\.buttonEnabled))
@@ -35,40 +31,32 @@ struct JettySetupView: View {
             }
         }
         .tint(.green)
+        .jettyScreen()
         .navigationTitle("Setup")
         .navigationBarTitleDisplayMode(.inline)
     }
 
     private func binding(_ keyPath: WritableKeyPath<JettyLaunchOptions, Bool>) -> Binding<Bool> {
         Binding(
-            get: { settings[keyPath: keyPath] },
+            get: { viewModel.settings[keyPath: keyPath] },
             set: { isOn in
-                var next = settings
-                next[keyPath: keyPath] = isOn
-                commit(next)
+                commit { $0[keyPath: keyPath] = isOn }
             }
         )
     }
 
     private var tapCount: Binding<Int> {
         Binding(
-            get: { settings.tapCount },
+            get: { viewModel.settings.tapCount },
             set: { count in
-                var next = settings
-                next.tapCount = count
-                commit(next)
+                commit { $0.tapCount = count }
             }
         )
     }
 
-    private func commit(_ next: JettyLaunchOptions) {
-        var next = next
-        next.clamp()
-        guard next.hasTrigger else {
-            toast.show("Keep at least one way to open Jetty.")
-            return
+    private func commit(_ change: (inout JettyLaunchOptions) -> Void) {
+        if let message = viewModel.apply(change) {
+            toast.show(message)
         }
-        settings = next
-        JettyLaunchStore.shared.save(next)
     }
 }
