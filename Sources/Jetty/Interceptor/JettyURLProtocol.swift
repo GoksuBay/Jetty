@@ -50,60 +50,21 @@ final class JettyURLProtocol: URLProtocol {
 
     override func startLoading() {
         let prepared = JettyRequestBuilder.prepared(request)
-        let endpoint = JettyEndpoint.key(method: prepared.httpMethod ?? "GET", url: prepared.url)
-        sourceEndpoint = endpoint
+        let plan = JettyTraffic.plan(for: prepared)
+        sourceEndpoint = plan.endpoint
+        preparedRequest = plan.request
+        requestWasModified = plan.requestModified
+        responseWasModified = plan.responseModified
 
-        guard !JettyGate.shared.isBlocked(endpoint) else {
-            preparedRequest = prepared
-            finish(
-                response: nil,
-                error: URLError(.notConnectedToInternet),
-                blocked: true
-            )
-            return
+        switch plan.step {
+        case .blocked:
+            finish(response: nil, error: URLError(.notConnectedToInternet), blocked: true)
+        case let .mock(response, data):
+            deliver(response, body: data)
+            finish(response: response, error: nil, blocked: false)
+        case let .send(outbound):
+            send(outbound, timeout: prepared.timeoutInterval, allowsCellularAccess: prepared.allowsCellularAccess)
         }
-
-        var outbound = prepared
-        if let override = JettyModifiers.shared.requestOverride(for: endpoint), override.enabled {
-            outbound = JettyOverrideApplier.request(override, onto: prepared)
-            requestWasModified = true
-        }
-        preparedRequest = outbound
-
-        if let override = JettyModifiers.shared.responseOverride(for: endpoint),
-           override.matches(url: prepared.url),
-           let url = prepared.url ?? outbound.url,
-           let mocked = JettyOverrideApplier.response(override, url: url) {
-            responseWasModified = true
-            let (http, data) = mocked
-            client?.urlProtocol(self, didReceive: http, cacheStoragePolicy: .notAllowed)
-            if !data.isEmpty {
-                client?.urlProtocol(self, didLoad: data)
-            }
-            responsePreview = data.prefix(JettyLimits.maxCapturedBytes)
-            responseTruncated = data.count > JettyLimits.maxCapturedBytes
-            finish(response: http, error: nil, blocked: false)
-            return
-        }
-
-        guard let mutable = (outbound as NSURLRequest).mutableCopy() as? NSMutableURLRequest else {
-            finish(response: nil, error: URLError(.badURL), blocked: false)
-            return
-        }
-        URLProtocol.setProperty(true, forKey: Self.handledKey, in: mutable)
-
-        loader.owner = self
-        let configuration = URLSessionConfiguration.ephemeral
-        let timeout = prepared.timeoutInterval > 0 ? prepared.timeoutInterval : 60
-        configuration.timeoutIntervalForRequest = timeout
-        configuration.timeoutIntervalForResource = timeout
-        configuration.allowsCellularAccess = prepared.allowsCellularAccess
-
-        let session = URLSession(configuration: configuration, delegate: loader, delegateQueue: nil)
-        self.session = session
-        let task = session.dataTask(with: mutable as URLRequest)
-        dataTask = task
-        task.resume()
     }
 
     override func stopLoading() {
@@ -131,6 +92,34 @@ final class JettyURLProtocol: URLProtocol {
         session?.finishTasksAndInvalidate()
         session = nil
         dataTask = nil
+    }
+
+    private func deliver(_ response: HTTPURLResponse, body: Data) {
+        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        if !body.isEmpty {
+            client?.urlProtocol(self, didLoad: body)
+        }
+        responsePreview = body.prefix(JettyLimits.maxCapturedBytes)
+        responseTruncated = body.count > JettyLimits.maxCapturedBytes
+    }
+
+    private func send(_ outbound: URLRequest, timeout: TimeInterval, allowsCellularAccess: Bool) {
+        guard let mutable = (outbound as NSURLRequest).mutableCopy() as? NSMutableURLRequest else {
+            finish(response: nil, error: URLError(.badURL), blocked: false)
+            return
+        }
+        URLProtocol.setProperty(true, forKey: Self.handledKey, in: mutable)
+        loader.owner = self
+        let configuration = URLSessionConfiguration.ephemeral
+        let limit = timeout > 0 ? timeout : 60
+        configuration.timeoutIntervalForRequest = limit
+        configuration.timeoutIntervalForResource = limit
+        configuration.allowsCellularAccess = allowsCellularAccess
+        let session = URLSession(configuration: configuration, delegate: loader, delegateQueue: nil)
+        self.session = session
+        let task = session.dataTask(with: mutable as URLRequest)
+        dataTask = task
+        task.resume()
     }
 
     private func finish(response: HTTPURLResponse?, error: Error?, blocked: Bool) {

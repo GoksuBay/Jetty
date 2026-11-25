@@ -33,7 +33,7 @@ struct JettyModifierView: View {
                         .tint(.green)
                     JettyNote(text: JettyStrings.Modifier.responseNote)
                     Button(action: resetResponse) {
-                        Label(JettyStrings.Modifier.reset, systemImage: "arrow.counterclockwise")
+                        Label(JettyStrings.Modifier.reset, systemImage: JettyImages.Modifier.reset)
                     }
                 }
                 if !model.isAllowed(viewModel.record.endpointKey) {
@@ -62,6 +62,7 @@ struct JettyModifierView: View {
         .listStyle(.plain)
         .jettyScreen()
         .jettyNavigationTitle(kind.title)
+        .onDisappear { viewModel.flush() }
     }
 
     private var requestFields: some View {
@@ -124,7 +125,7 @@ struct JettyModifierView: View {
                     Text(JettyStrings.Modifier.headers)
                         .font(.subheadline.weight(.semibold))
                     Spacer(minLength: 0)
-                    Image(systemName: headersExpanded ? "chevron.up" : "chevron.down")
+                    Image(systemName: headersExpanded ? JettyImages.Common.chevronUp : JettyImages.Common.chevronDown)
                         .font(.subheadline.weight(.semibold))
                 }
                 .foregroundStyle(.primary)
@@ -169,7 +170,12 @@ struct JettyModifierView: View {
 
     private var bodySection: some View {
         Section {
-            JettyJSONEditor(text: viewModel.bodyText, query: viewModel.search.query, matchIndex: viewModel.search.index)
+            JettyJSONEditor(
+                text: viewModel.bodyText,
+                query: viewModel.search.query,
+                matchIndex: viewModel.search.index,
+                onFinish: viewModel.flush
+            )
                 .jettyCardRows()
         } header: {
             VStack(alignment: .leading, spacing: 6) {

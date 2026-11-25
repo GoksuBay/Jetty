@@ -118,7 +118,7 @@ struct JettyListView: View {
                 Button {
                     path.append(JettySetupViewContracts.Route())
                 } label: {
-                    Image(systemName: "gearshape")
+                    Image(systemName: JettyImages.List.setup)
                 }
                 .accessibilityLabel(JettyStrings.List.setup)
             }
@@ -170,7 +170,7 @@ struct JettyListView: View {
 
     private var emptyState: some View {
         JettyEmptyState(
-            symbol: "network",
+            symbol: JettyImages.Common.network,
             title: viewModel.emptyTitle
         )
     }
@@ -201,29 +201,29 @@ struct JettyListView: View {
             Button {
                 path.append(JettyHistoryViewContracts.Route(endpointKey: record.endpointKey, title: record.pathText))
             } label: {
-                Label(JettyStrings.History.title, systemImage: "clock.arrow.circlepath")
+                Label(JettyStrings.History.title, systemImage: JettyImages.Common.history)
             }
             Button {
                 JettyClipboard.copy(JettyCurl.command(for: record))
                 toast.show(JettyStrings.Common.curlCopied)
             } label: {
-                Label(JettyStrings.Common.copyCurl, systemImage: "terminal")
+                Label(JettyStrings.Common.copyCurl, systemImage: JettyImages.Common.copyCurl)
             }
             Button {
                 JettyClipboard.copy(record.url)
                 toast.show(JettyStrings.Common.urlCopied)
             } label: {
-                Label(JettyStrings.Common.copyURL, systemImage: "link")
+                Label(JettyStrings.Common.copyURL, systemImage: JettyImages.Common.copyURL)
             }
             Button {
                 path.append(JettyPayloadViewContracts.Route(record: record, kind: .request))
             } label: {
-                Label(JettyStrings.Common.seeRequest, systemImage: "arrow.up.document")
+                Label(JettyStrings.Common.seeRequest, systemImage: JettyImages.Common.seeRequest)
             }
             Button {
                 path.append(JettyPayloadViewContracts.Route(record: record, kind: .response))
             } label: {
-                Label(JettyStrings.Common.seeResponse, systemImage: "arrow.down.document")
+                Label(JettyStrings.Common.seeResponse, systemImage: JettyImages.Common.seeResponse)
             }
         }
     }

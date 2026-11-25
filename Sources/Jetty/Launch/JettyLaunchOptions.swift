@@ -54,8 +54,6 @@ final class JettyLaunchStore {
     private let defaults: UserDefaults
     private let key = "jetty.launch"
     private let lock = NSLock()
-    private let encoder = JSONEncoder()
-    private let decoder = JSONDecoder()
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -65,7 +63,7 @@ final class JettyLaunchStore {
         lock.lock()
         defer { lock.unlock() }
         guard let data = defaults.data(forKey: key),
-              var decoded = try? decoder.decode(JettyLaunchOptions.self, from: data) else {
+              var decoded = JettyJSONCoding.value(JettyLaunchOptions.self, from: data) else {
             return .default
         }
         decoded.normalize()
@@ -87,7 +85,7 @@ final class JettyLaunchStore {
         lock.lock()
         let hasSaved = defaults.data(forKey: key) != nil
         let shouldWrite = replacing || !hasSaved
-        if shouldWrite, let data = try? encoder.encode(options) {
+        if shouldWrite, let data = JettyJSONCoding.data(from: options) {
             defaults.set(data, forKey: key)
         }
         lock.unlock()

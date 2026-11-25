@@ -49,7 +49,7 @@ struct JettyPayloadView: View {
                     JettyClipboard.copy(viewModel.plainDocument)
                     toast.show(JettyStrings.Payload.copied(kind.title))
                 } label: {
-                    Image(systemName: "doc.on.doc")
+                    Image(systemName: JettyImages.Common.copy)
                 }
                 .accessibilityLabel(JettyStrings.Payload.copy(kind.title))
             }

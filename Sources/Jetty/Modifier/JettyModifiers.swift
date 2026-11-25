@@ -15,8 +15,6 @@ final class JettyModifiers {
     private let requestKey = "jetty.requestOverrides"
     private let responseKey = "jetty.responseOverrides"
     private let lock = NSLock()
-    private let encoder = JSONEncoder()
-    private let decoder = JSONDecoder()
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -74,7 +72,7 @@ final class JettyModifiers {
         lock.lock()
         var stored = load(Value.self, key: key)
         change(&stored)
-        if let data = try? encoder.encode(stored) {
+        if let data = JettyJSONCoding.data(from: stored) {
             defaults.set(data, forKey: key)
         }
         lock.unlock()
@@ -83,6 +81,6 @@ final class JettyModifiers {
 
     private func load<Value: Codable>(_: Value.Type, key: String) -> [String: Value] {
         guard let data = defaults.data(forKey: key) else { return [:] }
-        return (try? decoder.decode([String: Value].self, from: data)) ?? [:]
+        return JettyJSONCoding.value([String: Value].self, from: data) ?? [:]
     }
 }

@@ -22,7 +22,7 @@ struct JettyHistoryView: View {
     var body: some View {
         Group {
             if calls.isEmpty {
-                JettyEmptyState(symbol: "clock.arrow.circlepath", title: JettyStrings.Common.noRequestsYet)
+                JettyEmptyState(symbol: JettyImages.Common.history, title: JettyStrings.Common.noRequestsYet)
             } else {
                 List {
                     Section {
@@ -32,7 +32,7 @@ struct JettyHistoryView: View {
                                     Button(role: .destructive) {
                                         model.deleteCall(id: record.id)
                                     } label: {
-                                        Label(JettyStrings.History.delete, systemImage: "trash")
+                                        Label(JettyStrings.History.delete, systemImage: JettyImages.History.delete)
                                     }
                                 }
                         }

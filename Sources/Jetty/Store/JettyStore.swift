@@ -17,8 +17,6 @@ final class JettyStore {
     private let limit: Int
     private let historyLimit: Int
     private let lock = NSLock()
-    private let encoder: JSONEncoder
-    private let decoder: JSONDecoder
 
     init(
         defaults: UserDefaults = .standard,
@@ -28,10 +26,6 @@ final class JettyStore {
         self.defaults = defaults
         self.limit = limit
         self.historyLimit = historyLimit
-        encoder = JSONEncoder()
-        encoder.dateEncodingStrategy = .iso8601
-        decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
     }
 
     /// One row per endpoint, newest call first.
@@ -110,11 +104,11 @@ final class JettyStore {
 
     private func load() -> [JettyRecord] {
         guard let data = defaults.data(forKey: key) else { return [] }
-        return (try? decoder.decode([JettyRecord].self, from: data)) ?? []
+        return JettyJSONCoding.value([JettyRecord].self, from: data) ?? []
     }
 
     private func save(_ records: [JettyRecord]) {
-        guard let data = try? encoder.encode(records) else { return }
+        guard let data = JettyJSONCoding.data(from: records) else { return }
         defaults.set(data, forKey: key)
     }
 

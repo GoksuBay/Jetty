@@ -49,7 +49,7 @@ struct JettySearchField<Accessory: View>: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            Image(systemName: "magnifyingglass")
+            Image(systemName: JettyImages.Common.search)
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(.secondary)
             TextField(prompt, text: $text)
@@ -84,7 +84,7 @@ struct JettyIconRow: View {
                     .foregroundStyle(.secondary)
             }
             if showsChevron {
-                Image(systemName: "chevron.right")
+                Image(systemName: JettyImages.Common.chevronRight)
                     .font(.caption.weight(.bold))
                     .foregroundStyle(.quaternary)
             }
@@ -163,7 +163,7 @@ struct JettyCloseButton: View {
 
     var body: some View {
         Button(action: action) {
-            Image(systemName: "xmark")
+            Image(systemName: JettyImages.Common.close)
         }
         .accessibilityLabel(JettyStrings.Common.close)
     }
@@ -175,7 +175,7 @@ struct JettyClearButton: View {
 
     var body: some View {
         Button(action: action) {
-            Image(systemName: "xmark.circle.fill")
+            Image(systemName: JettyImages.Common.clearSearch)
                 .foregroundStyle(soft ? AnyShapeStyle(.tertiary) : AnyShapeStyle(.secondary))
         }
         .buttonStyle(.plain)
@@ -197,12 +197,12 @@ struct JettyMatchControls: View {
                     .font(.caption.monospacedDigit())
                     .foregroundStyle(count == 0 ? Color.red : Color.secondary)
                 Button(action: { step(-1) }) {
-                    Image(systemName: "chevron.up")
+                    Image(systemName: JettyImages.Common.chevronUp)
                 }
                 .disabled(count == 0)
                 .accessibilityLabel(JettyStrings.Common.previousMatch)
                 Button(action: { step(1) }) {
-                    Image(systemName: "chevron.down")
+                    Image(systemName: JettyImages.Common.chevronDown)
                 }
                 .disabled(count == 0)
                 .accessibilityLabel(JettyStrings.Common.nextMatch)
@@ -298,7 +298,7 @@ struct JettyToastBanner: View {
     let message: String
 
     var body: some View {
-        Label(message, systemImage: "checkmark.circle.fill")
+        Label(message, systemImage: JettyImages.Common.saved)
             .font(.subheadline.weight(.medium))
             .foregroundStyle(.primary)
             .padding(.horizontal, 16)

@@ -12,16 +12,19 @@ final class JettyModifierViewModel: ObservableObject {
     let kind: JettyModifierViewContracts.Kind
 
     @Published var requestDraft: JettyRequestOverride {
-        didSet { persistRequest() }
+        didSet { noteChange() }
     }
 
     @Published var responseDraft: JettyResponseOverride {
-        didSet { persistResponse() }
+        didSet { noteChange() }
     }
 
     @Published var search = JettyTextSearch()
 
     private var isPersisting = false
+    private var dirty = false
+    private var saveWork: DispatchWorkItem?
+    private let saveDelay: TimeInterval = 0.4
 
     static let methods = ["GET", "POST", "PUT", "PATCH", "DELETE"]
     static let statusCodes = ["200", "201", "204", "400", "401", "403", "404", "409", "422", "500", "503"]
@@ -38,6 +41,35 @@ final class JettyModifierViewModel: ObservableObject {
         response.body = JettyText.formattedBody(response.body)
         requestDraft = request
         responseDraft = response
+    }
+
+    deinit {
+        flush()
+    }
+
+    /// Writes a pending edit immediately. Typing waits, then this runs on its own.
+    func flush() {
+        saveWork?.cancel()
+        saveWork = nil
+        guard dirty else { return }
+        dirty = false
+        switch kind {
+        case .request:
+            persistRequest()
+        case .response:
+            persistResponse()
+        }
+    }
+
+    private func noteChange() {
+        guard !isPersisting else { return }
+        dirty = true
+        saveWork?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            self?.flush()
+        }
+        saveWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + saveDelay, execute: work)
     }
 
     var requestBlockedByMock: Bool {
