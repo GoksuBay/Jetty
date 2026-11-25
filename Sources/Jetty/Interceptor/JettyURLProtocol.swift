@@ -97,9 +97,28 @@ final class JettyURLProtocol: URLProtocol {
 
     override func stopLoading() {
         stateLock.withLock { stopRequested = true }
-        scheduler.async { [weak self] in
-            self?.fail(URLError(.cancelled), notifyClient: false)
+        scheduler.async { [self] in
+            self.fail(URLError(.cancelled), notifyClient: false)
         }
+    }
+
+    deinit {
+        let shouldRecord = stateLock.withLock { () -> Bool in
+            if didFinish { return false }
+            didFinish = true
+            return true
+        }
+        guard shouldRecord else { return }
+        delayWatch?.cancel()
+        startWork?.cancel()
+        timeoutWork?.cancel()
+        pumpWork?.cancel()
+        dataTask?.cancel()
+        session?.invalidateAndCancel()
+        session = nil
+        dataTask = nil
+        JettyLive.shared.end(id: recordID, publish: true)
+        JettyStore.shared.append(makeRecord(response: httpResponse, error: URLError(.cancelled), blocked: false))
     }
 
     fileprivate func forward(response: URLResponse) {
@@ -275,7 +294,7 @@ final class JettyURLProtocol: URLProtocol {
     }
 
     private func send(_ outbound: URLRequest) {
-        guard !hasFinished() else { return }
+        guard !hasFinished(), !isStopped() else { return }
         guard let mutable = (outbound as NSURLRequest).mutableCopy() as? NSMutableURLRequest else {
             finish(response: nil, error: URLError(.badURL), blocked: false, notifyClient: true)
             return
@@ -302,6 +321,7 @@ final class JettyURLProtocol: URLProtocol {
     }
 
     private func beginLive() {
+        guard !hasFinished(), !isStopped() else { return }
         JettyLive.shared.begin(
             JettyLiveCall(id: recordID, record: makeRecord(response: nil, error: nil, blocked: false), received: 0, expected: nil)
         )
@@ -366,7 +386,7 @@ final class JettyURLProtocol: URLProtocol {
         timeoutWork?.cancel()
         startWork?.cancel()
         pumpWork?.cancel()
-        JettyLive.shared.end(id: recordID)
+        JettyLive.shared.end(id: recordID, publish: Self.urlErrorCode(error) == URLError.Code.cancelled.rawValue)
         JettyStore.shared.append(makeRecord(response: response, error: error, blocked: blocked))
         if notifyClient {
             if let error {

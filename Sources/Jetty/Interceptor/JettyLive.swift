@@ -77,11 +77,16 @@ final class JettyLive {
     }
 
     /// Drops the call without posting. The store refresh replaces the row.
-    func end(id: UUID) {
+    /// Drops the call without posting when a finished record is about to replace it.
+    /// Passing `publish` refreshes the list immediately, used when the call is cancelled.
+    func end(id: UUID, publish notify: Bool = false) {
         lock.withLock {
             calls[id] = nil
             order.removeAll { $0 == id }
             publishedPercent[id] = nil
+        }
+        if notify {
+            publish()
         }
     }
 

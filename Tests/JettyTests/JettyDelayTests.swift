@@ -132,6 +132,45 @@ final class JettyDelayTests: XCTestCase {
         XCTAssertEqual(cancelled.statusText, "Cancelled")
     }
 
+    func testStoredCancelReplacesTheSendingRow() {
+        let viewModel = JettyListViewModel()
+        let id = UUID()
+        let liveRecord = JettyRecord(
+            id: id,
+            date: Date(),
+            method: "GET",
+            url: "https://example.com/file",
+            requestHeaders: [:],
+            requestBody: nil,
+            statusCode: nil,
+            responseHeaders: [:],
+            responseBody: nil,
+            errorDescription: nil,
+            duration: 0,
+            blocked: false
+        )
+        let cancelled = JettyRecord(
+            id: id,
+            date: liveRecord.date,
+            method: "GET",
+            url: liveRecord.url,
+            requestHeaders: [:],
+            requestBody: nil,
+            statusCode: nil,
+            responseHeaders: [:],
+            responseBody: nil,
+            errorDescription: "cancelled",
+            duration: 1,
+            blocked: false,
+            urlErrorCode: URLError.cancelled.rawValue
+        )
+        let live = JettyLiveCall(id: id, record: liveRecord, received: 0, expected: nil)
+
+        let rows = viewModel.rows(in: [cancelled], live: [live])
+
+        XCTAssertEqual(rows.map(\.statusText), ["Cancelled"])
+    }
+
     private func makeRecord(statusCode: Int?, urlErrorCode: Int?) -> JettyRecord {
         JettyRecord(
             id: UUID(),
