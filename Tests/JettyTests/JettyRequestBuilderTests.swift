@@ -5,39 +5,95 @@
 //  Created by Goksu Bayram on 21.10.2026.
 //
 
-import XCTest
+import Foundation
+import Testing
 @testable import Jetty
 
-final class JettyRequestBuilderTests: XCTestCase {
-    func testKeepsExistingBody() {
-        var request = URLRequest(url: URL(string: "https://example.com/flights")!)
-        request.httpMethod = "POST"
-        request.httpBody = Data("{\"a\":1}".utf8)
+extension JettyUnitTests {
+    @Suite
+    struct RequestBuilder {
+        @Test
+        func keepsExistingBody() {
+            // Arrange
+            var request = URLRequest(url: URL(string: "https://example.com/cart")!)
+            request.httpMethod = "POST"
+            request.httpBody = Data("{\"a\":1}".utf8)
 
-        let prepared = JettyRequestBuilder.prepared(request)
-        XCTAssertEqual(prepared.httpBody, Data("{\"a\":1}".utf8))
-        XCTAssertNil(prepared.httpBodyStream)
-        XCTAssertEqual(prepared.httpMethod, "POST")
-    }
+            // Act
+            let prepared = JettyRequestBuilder.prepared(request)
 
-    func testReadsStreamIntoBody() {
-        var request = URLRequest(url: URL(string: "https://example.com/flights")!)
-        request.httpBodyStream = InputStream(data: Data("payload".utf8))
+            // Assert
+            #expect(prepared.httpBody == Data("{\"a\":1}".utf8))
+            #expect(prepared.httpBodyStream == nil)
+            #expect(prepared.httpMethod == "POST")
+        }
 
-        let prepared = JettyRequestBuilder.prepared(request)
-        XCTAssertEqual(prepared.httpBody, Data("payload".utf8))
-        XCTAssertNil(prepared.httpBodyStream)
-    }
+        @Test
+        func readsStreamIntoBody() {
+            // Arrange
+            var request = URLRequest(url: URL(string: "https://example.com/cart")!)
+            request.httpBodyStream = InputStream(data: Data("payload".utf8))
 
-    func testPreviewMarksTruncatedText() {
-        let data = Data(repeating: 65, count: JettyLimits.maxCapturedBytes + 10)
-        let preview = JettyBodyPreview.string(from: data)
-        XCTAssertTrue(preview?.hasSuffix("\n… truncated") == true)
-        XCTAssertEqual(preview?.hasPrefix("A") == true, true)
-    }
+            // Act
+            let prepared = JettyRequestBuilder.prepared(request)
 
-    func testPreviewReturnsNilForEmptyBody() {
-        XCTAssertNil(JettyBodyPreview.string(from: nil))
-        XCTAssertNil(JettyBodyPreview.string(from: Data()))
+            // Assert
+            #expect(prepared.httpBody == Data("payload".utf8))
+            #expect(prepared.httpBodyStream == nil)
+        }
+
+        @Test
+        func emptyStreamBecomesAnEmptyBody() {
+            // Arrange
+            var request = URLRequest(url: URL(string: "https://example.com/cart")!)
+            request.httpBodyStream = InputStream(data: Data())
+
+            // Act
+            let prepared = JettyRequestBuilder.prepared(request)
+
+            // Assert
+            #expect(prepared.httpBody == Data())
+            #expect(prepared.httpBodyStream == nil)
+        }
+
+        @Test
+        func previewMarksTruncatedText() {
+            // Arrange
+            let data = Data(repeating: 65, count: JettyLimits.maxCapturedBytes + 10)
+
+            // Act
+            let preview = JettyBodyPreview.string(from: data)
+
+            // Assert
+            #expect(preview?.hasSuffix("\n… truncated") == true)
+            #expect(preview?.hasPrefix("A") == true)
+        }
+
+        @Test
+        func previewReturnsNilForEmptyBody() {
+            // Arrange
+            let missing: Data? = nil
+            let empty = Data()
+
+            // Act
+            let missingPreview = JettyBodyPreview.string(from: missing)
+            let emptyPreview = JettyBodyPreview.string(from: empty)
+
+            // Assert
+            #expect(missingPreview == nil)
+            #expect(emptyPreview == nil)
+        }
+
+        @Test
+        func previewNamesABinaryBody() {
+            // Arrange
+            let data = Data([0xFF, 0xFE])
+
+            // Act
+            let preview = JettyBodyPreview.string(from: data)
+
+            // Assert
+            #expect(preview == "<binary 2 bytes>")
+        }
     }
 }

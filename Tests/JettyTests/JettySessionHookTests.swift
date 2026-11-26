@@ -5,21 +5,40 @@
 //  Created by Goksu Bayram on 21.10.2026.
 //
 
-import XCTest
+import Foundation
+import Testing
 @testable import Jetty
 
-final class JettySessionHookTests: XCTestCase {
-    func testInstallsAndInjectsProtocol() {
-        JettySessionHook.install()
-        XCTAssertTrue(JettySessionHook.didInstall)
+extension JettyUnitTests {
+    @Suite
+    struct SessionHook {
+        @Test
+        func installsAndInjectsProtocol() {
+            // Arrange
+            JettySessionHook.install()
 
-        let ephemeral = URLSessionConfiguration.ephemeral
-        let classes = ephemeral.protocolClasses ?? []
-        XCTAssertTrue(classes.contains { $0 == JettyURLProtocol.self })
-        XCTAssertGreaterThan(classes.count, 1)
+            // Act
+            let installed = JettySessionHook.didInstall
+            let ephemeral = URLSessionConfiguration.ephemeral.protocolClasses ?? []
+            let background = URLSessionConfiguration.background(withIdentifier: "jetty.test.\(UUID().uuidString)").protocolClasses ?? []
 
-        let background = URLSessionConfiguration.background(withIdentifier: "jetty.test.\(UUID().uuidString)")
-        let backgroundClasses = background.protocolClasses ?? []
-        XCTAssertFalse(backgroundClasses.contains { $0 == JettyURLProtocol.self })
+            // Assert
+            #expect(installed)
+            #expect(ephemeral.contains { $0 == JettyURLProtocol.self })
+            #expect(ephemeral.count > 1)
+            #expect(background.contains { $0 == JettyURLProtocol.self } == false)
+        }
+
+        @Test
+        func secondInstallLeavesTheHookInPlace() {
+            // Arrange
+            JettySessionHook.install()
+
+            // Act
+            JettySessionHook.install()
+
+            // Assert
+            #expect(JettySessionHook.didInstall)
+        }
     }
 }

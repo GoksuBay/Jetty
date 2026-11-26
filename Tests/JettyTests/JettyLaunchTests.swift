@@ -5,80 +5,154 @@
 //  Created by Goksu Bayram on 21.10.2026.
 //
 
-import XCTest
+import Foundation
+import Testing
 @testable import Jetty
 
-final class JettyLaunchTests: XCTestCase {
-    private var suiteName = ""
-    private var defaults: UserDefaults!
+extension JettyUnitTests {
+    @Suite
+    struct Launch {
+        @Test
+        func defaultOpensWithTheFloatingButton() {
+            // Arrange
+            let isolated = JettyTestSupport.isolatedDefaults()
+            defer { isolated.reset() }
+            let store = JettyLaunchStore(defaults: isolated.defaults)
 
-    override func setUp() {
-        super.setUp()
-        suiteName = "JettyLaunchTests.\(UUID().uuidString)"
-        defaults = UserDefaults(suiteName: suiteName)
-        defaults.removePersistentDomain(forName: suiteName)
-    }
+            // Act
+            let options = store.options
 
-    override func tearDown() {
-        defaults.removePersistentDomain(forName: suiteName)
-        defaults = nil
-        super.tearDown()
-    }
+            // Assert
+            #expect(options == .default)
+            #expect(options.buttonEnabled)
+            #expect(options.shakeEnabled == false)
+            #expect(options.tapEnabled == false)
+        }
 
-    func testDefaultOpensWithTheFloatingButton() {
-        let store = JettyLaunchStore(defaults: defaults)
-        XCTAssertEqual(store.options, .default)
-        XCTAssertTrue(store.options.buttonEnabled)
-        XCTAssertFalse(store.options.shakeEnabled)
-        XCTAssertFalse(store.options.tapEnabled)
-    }
+        @Test
+        func optionsRoundTrip() {
+            // Arrange
+            let isolated = JettyTestSupport.isolatedDefaults()
+            defer { isolated.reset() }
+            let store = JettyLaunchStore(defaults: isolated.defaults)
+            let saved = JettyLaunchOptions(shakeEnabled: true, tapEnabled: true, tapCount: 4, buttonEnabled: false)
 
-    func testOptionsRoundTrip() {
-        let store = JettyLaunchStore(defaults: defaults)
-        store.save(JettyLaunchOptions(shakeEnabled: true, tapEnabled: true, tapCount: 4, buttonEnabled: false))
+            // Act
+            store.save(saved)
+            let reloaded = JettyLaunchStore(defaults: isolated.defaults).options
 
-        let reloaded = JettyLaunchStore(defaults: defaults)
-        XCTAssertEqual(
-            reloaded.options,
-            JettyLaunchOptions(shakeEnabled: true, tapEnabled: true, tapCount: 4, buttonEnabled: false)
-        )
-    }
+            // Assert
+            #expect(reloaded == saved)
+        }
 
-    func testTurningEveryTriggerOffKeepsTheButton() {
-        var options = JettyLaunchOptions(shakeEnabled: false, tapEnabled: false, tapCount: 3, buttonEnabled: false)
-        options.normalize()
-        XCTAssertTrue(options.buttonEnabled)
-        XCTAssertTrue(options.hasTrigger)
-    }
+        @Test
+        func turningEveryTriggerOffKeepsTheButton() {
+            // Arrange
+            var options = JettyLaunchOptions(shakeEnabled: false, tapEnabled: false, tapCount: 3, buttonEnabled: false)
 
-    func testStartOptionsApplyWhenNothingIsSaved() {
-        let store = JettyLaunchStore(defaults: defaults)
-        store.applyInitial(JettyLaunchOptions(shakeEnabled: true, tapEnabled: true, tapCount: 5, buttonEnabled: false))
+            // Act
+            options.normalize()
 
-        XCTAssertEqual(
-            store.options,
-            JettyLaunchOptions(shakeEnabled: true, tapEnabled: true, tapCount: 5, buttonEnabled: false)
-        )
-    }
+            // Assert
+            #expect(options.buttonEnabled)
+            #expect(options.hasTrigger)
+        }
 
-    func testSavedOptionsWinOverStart() {
-        let store = JettyLaunchStore(defaults: defaults)
-        store.save(JettyLaunchOptions(shakeEnabled: true, tapEnabled: false, tapCount: 3, buttonEnabled: false))
-        store.applyInitial(JettyLaunchOptions(shakeEnabled: false, tapEnabled: true, tapCount: 8, buttonEnabled: true))
+        @Test
+        func shakeAloneStaysEnabled() {
+            // Arrange
+            var options = JettyLaunchOptions(shakeEnabled: true, tapEnabled: false, tapCount: 3, buttonEnabled: false)
 
-        XCTAssertEqual(
-            store.options,
-            JettyLaunchOptions(shakeEnabled: true, tapEnabled: false, tapCount: 3, buttonEnabled: false)
-        )
-    }
+            // Act
+            options.normalize()
 
-    func testTapCountStaysInRange() {
-        var options = JettyLaunchOptions(shakeEnabled: true, tapEnabled: true, tapCount: 99, buttonEnabled: false)
-        options.normalize()
-        XCTAssertEqual(options.tapCount, 10)
+            // Assert
+            #expect(options.shakeEnabled)
+            #expect(options.buttonEnabled == false)
+            #expect(options.hasTrigger)
+        }
 
-        options.tapCount = 1
-        options.normalize()
-        XCTAssertEqual(options.tapCount, 2)
+        @Test
+        func startOptionsApplyWhenNothingIsSaved() {
+            // Arrange
+            let isolated = JettyTestSupport.isolatedDefaults()
+            defer { isolated.reset() }
+            let store = JettyLaunchStore(defaults: isolated.defaults)
+            let initial = JettyLaunchOptions(shakeEnabled: true, tapEnabled: true, tapCount: 5, buttonEnabled: false)
+
+            // Act
+            store.applyInitial(initial)
+
+            // Assert
+            #expect(store.options == initial)
+        }
+
+        @Test
+        func savedOptionsWinOverStart() {
+            // Arrange
+            let isolated = JettyTestSupport.isolatedDefaults()
+            defer { isolated.reset() }
+            let store = JettyLaunchStore(defaults: isolated.defaults)
+            let saved = JettyLaunchOptions(shakeEnabled: true, tapEnabled: false, tapCount: 3, buttonEnabled: false)
+            store.save(saved)
+
+            // Act
+            store.applyInitial(JettyLaunchOptions(shakeEnabled: false, tapEnabled: true, tapCount: 8, buttonEnabled: true))
+
+            // Assert
+            #expect(store.options == saved)
+        }
+
+        @Test
+        func secondStartDoesNotReplaceTheFirstStart() {
+            // Arrange
+            let isolated = JettyTestSupport.isolatedDefaults()
+            defer { isolated.reset() }
+            let store = JettyLaunchStore(defaults: isolated.defaults)
+            let first = JettyLaunchOptions(shakeEnabled: true, tapEnabled: false, tapCount: 3, buttonEnabled: false)
+            store.applyInitial(first)
+
+            // Act
+            store.applyInitial(JettyLaunchOptions(shakeEnabled: false, tapEnabled: true, tapCount: 6, buttonEnabled: true))
+
+            // Assert
+            #expect(store.options == first)
+        }
+
+        @Test
+        func tapCountStaysInRange() {
+            // Arrange
+            var options = JettyLaunchOptions(shakeEnabled: true, tapEnabled: true, tapCount: 99, buttonEnabled: false)
+
+            // Act
+            options.normalize()
+            let high = options.tapCount
+            options.tapCount = 1
+            options.normalize()
+
+            // Assert
+            #expect(high == 10)
+            #expect(options.tapCount == 2)
+        }
+
+        @Test
+        func turningOffTheLastTriggerKeepsTheSavedChoice() {
+            // Arrange
+            let before = JettyLaunchStore.shared.options
+            defer { JettyLaunchStore.shared.save(before) }
+            let model = JettySetupViewModel(
+                settings: JettyLaunchOptions(shakeEnabled: true, tapEnabled: false, tapCount: 3, buttonEnabled: false)
+            )
+
+            // Act
+            let message = model.apply { options in
+                options.shakeEnabled = false
+            }
+
+            // Assert
+            #expect(message == "Keep at least one way to open Jetty.")
+            #expect(model.settings.shakeEnabled)
+            #expect(JettyLaunchStore.shared.options == before)
+        }
     }
 }
