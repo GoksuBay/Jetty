@@ -10,6 +10,7 @@ import Testing
 @testable import Jetty
 
 extension JettyUnitTests {
+
     @Suite
     struct Clear {
         @Test

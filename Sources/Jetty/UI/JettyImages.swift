@@ -8,6 +8,9 @@
 import Foundation
 
 enum JettyImages {
+
+    // MARK: - Common
+
     enum Common {
         static let close = "xmark"
         static let back = "chevron.backward"
@@ -28,9 +31,13 @@ enum JettyImages {
         static let saved = "checkmark.circle.fill"
     }
 
+    // MARK: - List
+
     enum List {
         static let setup = "gearshape"
     }
+
+    // MARK: - Detail
 
     enum Detail {
         static let modifyRequest = "square.and.pencil"
@@ -38,9 +45,13 @@ enum JettyImages {
         static let delay = "timer"
     }
 
+    // MARK: - History
+
     enum History {
         static let delete = "trash"
     }
+
+    // MARK: - Modifier
 
     enum Modifier {
         static let reset = "arrow.counterclockwise"

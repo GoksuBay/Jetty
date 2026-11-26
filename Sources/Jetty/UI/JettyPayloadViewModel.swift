@@ -13,6 +13,7 @@ final class JettyPayloadViewModel: ObservableObject {
 
     @Published var search = JettyTextSearch()
 
+    // MARK: - Initialization
     init(record: JettyRecord, kind: JettyPayloadViewContracts.Kind) {
         self.record = record
         self.kind = kind

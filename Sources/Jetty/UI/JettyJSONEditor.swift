@@ -14,6 +14,7 @@ struct JettyJSONEditor: View {
     var onFinish: () -> Void
     @State private var height: CGFloat
 
+    // MARK: - Initialization
     init(
         text: Binding<String>,
         query: String = "",
@@ -27,6 +28,8 @@ struct JettyJSONEditor: View {
         let lines = max(text.wrappedValue.split(separator: "\n", omittingEmptySubsequences: false).count, 1)
         _height = State(initialValue: CGFloat(lines) * 18 + 16)
     }
+
+    // MARK: - Body
 
     var body: some View {
         JettyJSONEditorBox(
@@ -47,6 +50,8 @@ private struct JettyJSONEditorBox: UIViewRepresentable {
     var query: String
     var matchIndex: Int
     var onFinish: () -> Void
+
+    // MARK: - UIKit
 
     func makeCoordinator() -> Coordinator {
         Coordinator(self)
@@ -109,6 +114,8 @@ private struct JettyJSONEditorBox: UIViewRepresentable {
         init(_ parent: JettyJSONEditorBox) {
             self.parent = parent
         }
+
+        // MARK: - Delegate
 
         func textViewDidChange(_ textView: UITextView) {
             guard !updating else { return }
@@ -179,6 +186,8 @@ private struct JettyJSONEditorBox: UIViewRepresentable {
                 self.parent.height = fitting
             }
         }
+
+        // MARK: - Private
 
         private func scrollCaret(of textView: UITextView) {
             guard let range = textView.selectedTextRange else { return }

@@ -8,6 +8,7 @@
 import Foundation
 
 /// Saved delay settings, one per endpoint.
+
 final class JettyDelays {
     static let shared = JettyDelays()
 
@@ -16,6 +17,7 @@ final class JettyDelays {
     private let lock = JettyLock()
     let changes = JettySignal()
 
+    // MARK: - Initialization
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
     }
@@ -47,6 +49,7 @@ final class JettyDelays {
         }
     }
 
+    // MARK: - Private
     private func update(_ change: (inout [String: JettyDelay]) -> Void) {
         lock.withLock {
             var stored = load()

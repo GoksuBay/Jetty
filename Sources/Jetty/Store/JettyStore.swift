@@ -9,6 +9,7 @@ import Foundation
 
 /// JSON records in UserDefaults. Writes are serialized and capped.
 /// Every call is kept. `records()` collapses them to one row per endpoint.
+
 final class JettyStore {
     static let shared = JettyStore()
 
@@ -19,6 +20,7 @@ final class JettyStore {
     private let lock = JettyLock()
     let changes = JettySignal()
 
+    // MARK: - Initialization
     init(
         defaults: UserDefaults = .standard,
         limit: Int = JettyLimits.maxRecords,
@@ -30,6 +32,7 @@ final class JettyStore {
     }
 
     /// One row per endpoint, newest call first.
+
     func records() -> [JettyRecord] {
         lock.withLock { load().uniqueByEndpoint() }
     }
@@ -71,6 +74,7 @@ final class JettyStore {
         changes.send()
     }
 
+    // MARK: - Private
     private func mutate(_ change: (inout [JettyRecord]) -> Void) {
         lock.withLock {
             var items = load()

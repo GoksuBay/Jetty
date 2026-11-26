@@ -18,6 +18,7 @@ final class JettyRuntime {
     private var sceneCancellable: AnyCancellable?
     private var launchCancellable: AnyCancellable?
 
+    // MARK: - Initialization
     private init() {}
 
     var isRunning: Bool {
@@ -48,6 +49,7 @@ final class JettyRuntime {
         }
     }
 
+    // MARK: - Private
     private func observeLaunchIfNeeded() {
         guard launchCancellable == nil else { return }
         launchCancellable = JettyLaunchStore.shared.changes

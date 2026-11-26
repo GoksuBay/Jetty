@@ -50,6 +50,7 @@ final class JettyListViewModel: ObservableObject {
             : JettyStrings.List.noMatches
     }
 
+    // MARK: - Private
     private func merged(calls: [JettyRecord], live: [JettyLiveCall]) -> [JettyListEntry] {
         let storedIDs = Set(calls.map(\.id))
         let liveEntries = live

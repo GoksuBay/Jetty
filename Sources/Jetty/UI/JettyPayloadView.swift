@@ -11,11 +11,14 @@ struct JettyPayloadView: View {
     @StateObject private var viewModel: JettyPayloadViewModel
     @EnvironmentObject private var toast: JettyToastCenter
 
+    // MARK: - Initialization
     init(record: JettyRecord, kind: JettyPayloadViewContracts.Kind) {
         _viewModel = StateObject(wrappedValue: JettyPayloadViewModel(record: record, kind: kind))
     }
 
     private var kind: JettyPayloadViewContracts.Kind { viewModel.kind }
+
+    // MARK: - Body
 
     var body: some View {
         ScrollViewReader { proxy in
@@ -56,6 +59,7 @@ struct JettyPayloadView: View {
         }
     }
 
+    // MARK: - Private
     private func revealMatch(with proxy: ScrollViewProxy) {
         guard viewModel.matchCount > 0 else { return }
         DispatchQueue.main.async {
@@ -64,6 +68,8 @@ struct JettyPayloadView: View {
             }
         }
     }
+
+    // MARK: - Subviews
 
     private var searchBar: some View {
         JettySearchField(prompt: JettyStrings.Payload.find, text: viewModel.queryText) {

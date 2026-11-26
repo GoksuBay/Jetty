@@ -26,6 +26,8 @@ struct JettyDetailView: View {
         model.live.first { $0.id == record.id }
     }
 
+    // MARK: - Body
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
@@ -110,6 +112,8 @@ struct JettyDetailView: View {
             }
         }
     }
+
+    // MARK: - Subviews
 
     private var summaryCard: some View {
         VStack(alignment: .leading, spacing: 12) {

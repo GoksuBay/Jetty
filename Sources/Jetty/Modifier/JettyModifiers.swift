@@ -8,6 +8,7 @@
 import Foundation
 
 /// Saved request and response edits, one pair per endpoint.
+
 final class JettyModifiers {
     static let shared = JettyModifiers()
 
@@ -17,6 +18,7 @@ final class JettyModifiers {
     private let lock = JettyLock()
     let changes = JettySignal()
 
+    // MARK: - Initialization
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
     }
@@ -57,6 +59,7 @@ final class JettyModifiers {
         changes.send()
     }
 
+    // MARK: - Private
     private func update<Value: Codable>(
         _: Value.Type,
         key: String,

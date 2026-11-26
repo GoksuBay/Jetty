@@ -8,6 +8,7 @@
 import Foundation
 
 /// How much a response is slowed. The percent is speed removed, so 80% slower is the strongest.
+
 enum JettySlowdown: Int, Codable, CaseIterable, Equatable {
     case off = 0
     case twenty = 20
@@ -43,6 +44,7 @@ enum JettySlowdown: Int, Codable, CaseIterable, Equatable {
 }
 
 /// Per-endpoint wait, timeout, and slowdown. An inactive value changes nothing.
+
 struct JettyDelay: Codable, Equatable {
     var startEnabled = false
     var startSeconds = 2
@@ -75,6 +77,7 @@ struct JettyDelay: Codable, Equatable {
     }
 
     /// Seconds still left before the call should be sent. `0` means send now.
+
     func startRemaining(since start: Date, now: Date = Date()) -> TimeInterval {
         guard startEnabled else { return 0 }
         return max(0, TimeInterval(startSeconds) - now.timeIntervalSince(start))
@@ -88,6 +91,7 @@ struct JettyDelay: Codable, Equatable {
 }
 
 /// Turns a body size into the pause before that piece is delivered.
+
 struct JettyPacer {
     let bytesPerSecond: Double?
 

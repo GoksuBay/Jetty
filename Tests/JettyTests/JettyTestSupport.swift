@@ -9,6 +9,7 @@ import Foundation
 @testable import Jetty
 
 enum JettyTestSupport {
+
     struct IsolatedDefaults {
         let defaults: UserDefaults
         let name: String

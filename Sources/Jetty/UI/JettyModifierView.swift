@@ -13,12 +13,15 @@ struct JettyModifierView: View {
     @EnvironmentObject private var toast: JettyToastCenter
     @State private var headersExpanded = true
 
+    // MARK: - Initialization
     init(route: JettyModifierViewContracts.Route, model: JettyInspectorModel) {
         self.model = model
         _viewModel = StateObject(wrappedValue: JettyModifierViewModel(route: route))
     }
 
     private var kind: JettyModifierViewContracts.Kind { viewModel.kind }
+
+    // MARK: - Body
 
     var body: some View {
         List {
@@ -64,6 +67,8 @@ struct JettyModifierView: View {
         .jettyNavigationTitle(kind.title)
         .onDisappear { viewModel.flush() }
     }
+
+    // MARK: - Subviews
 
     private var requestFields: some View {
         Section {
@@ -212,6 +217,7 @@ struct JettyModifierView: View {
         .buttonStyle(.borderless)
     }
 
+    // MARK: - Private
     private func resetResponse() {
         viewModel.resetResponse()
         toast.show(JettyStrings.Modifier.restored)

@@ -19,6 +19,8 @@ struct JettyHistoryView: View {
         model.history(for: route.endpointKey)
     }
 
+    // MARK: - Body
+
     var body: some View {
         Group {
             if calls.isEmpty {
@@ -69,6 +71,8 @@ struct JettyHistoryView: View {
             }
         }
     }
+
+    // MARK: - Subviews
 
     private func row(_ record: JettyRecord) -> some View {
         JettyPlainButton {

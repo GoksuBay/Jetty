@@ -45,6 +45,7 @@ final class JettyTapMonitor: NSObject, UIGestureRecognizerDelegate {
         return true
     }
 
+    // MARK: - Private
     @objc private func tapped() {
         JettyPresenter.open()
     }
