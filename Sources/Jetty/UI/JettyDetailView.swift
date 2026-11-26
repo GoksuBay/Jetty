@@ -120,7 +120,10 @@ struct JettyDetailView: View {
                     color: liveCall == nil ? JettyAppearance.statusColor(for: current) : .blue
                 )
                 if liveCall == nil {
-                    JettyBadge(title: current.formattedDuration, color: .secondary)
+                    JettyBadge(
+                        title: current.formattedDuration,
+                        color: JettyAppearance.durationColor(for: current.duration)
+                    )
                 }
                 if state.requestEnabled {
                     JettyBadge(title: JettyStrings.Common.edited, color: .orange)

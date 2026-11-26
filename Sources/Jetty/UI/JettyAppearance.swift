@@ -46,6 +46,17 @@ enum JettyAppearance {
         }
         return .secondary
     }
+
+    /// Under 500 ms is gray, under 2 s is orange, and anything longer is red.
+    static func durationColor(for duration: TimeInterval) -> Color {
+        if duration < 0.5 {
+            return .gray
+        }
+        if duration < 2 {
+            return .orange
+        }
+        return .red
+    }
 }
 
 final class JettyToastCenter: ObservableObject {
