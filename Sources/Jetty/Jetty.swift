@@ -14,6 +14,7 @@ import Foundation
 /// later calls to that URL and fails them with `URLError.notConnectedToInternet`.
 /// A request modifier replaces the next call. A response modifier returns the saved
 /// status, headers, and body instead of contacting the server.
+/// A delay can hold the call, fail it as a timeout, or slow the response.
 public enum Jetty {
     /// Installs request capture and shows the floating control.
     /// Path patterns such as `loadsheet/signed/{flightId}`. A `{name}` piece matches any one segment.
@@ -42,5 +43,6 @@ public enum Jetty {
         JettyStore.shared.clear()
         JettyGate.shared.clear()
         JettyModifiers.shared.clear()
+        JettyDelays.shared.clear()
     }
 }

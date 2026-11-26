@@ -54,6 +54,9 @@ enum JettyStrings {
         static let copyResponse = "Copy Response"
         static let responseCopied = "Response copied"
         static let share = "Share"
+        static let failed = "Failed"
+        static let cancelled = "Cancelled"
+        static let timedOut = "Timeout"
 
         static func prefixed(_ label: String) -> String {
             "  ·  \(label)"
@@ -68,7 +71,7 @@ enum JettyStrings {
         static let setup = "Setup"
         static let clear = "Clear"
         static let clearTitle = "Clear requests?"
-        static let clearMessage = "Blocked endpoints and modifiers are cleared too."
+        static let clearMessage = "Blocked endpoints, modifiers, and delays are cleared too."
         static let picker = "Requests"
         static let searchPrompt = "Method, path, or status"
         static let filtered = "Filtered"
@@ -163,6 +166,34 @@ enum JettyStrings {
 
         static func taps(_ count: Int) -> String {
             "\(count) taps"
+        }
+    }
+
+    enum Delay {
+        static let title = "Delay / Timeout"
+        static let startLate = "Start late"
+        static let startNote = "The call waits, then the request is sent. A mock waits the same time."
+        static let timeout = "Timeout"
+        static let timeoutNote = "The call fails as a timeout when this time runs out, including a call that is already running."
+        static let slowDown = "Slow down"
+        static let slowNote = "The response is handed to the app more slowly. Changing it affects a call that is still running. 80% slower is the strongest."
+        static let off = "Off"
+        static let blocked = "This endpoint is blocked. Allow it before a delay can run."
+
+        static func seconds(_ count: Int) -> String {
+            "\(count) seconds"
+        }
+
+        static func late(_ count: Int) -> String {
+            "\(count)s late"
+        }
+
+        static func timesOut(_ count: Int) -> String {
+            "\(count)s timeout"
+        }
+
+        static func slower(_ percent: Int) -> String {
+            "\(percent)% slower"
         }
     }
 }

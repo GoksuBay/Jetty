@@ -125,7 +125,8 @@ final class JettyStore {
             blocked: record.blocked,
             sourceEndpointKey: record.sourceEndpointKey,
             requestModified: record.requestModified,
-            responseModified: record.responseModified
+            responseModified: record.responseModified,
+            urlErrorCode: record.urlErrorCode
         )
     }
 

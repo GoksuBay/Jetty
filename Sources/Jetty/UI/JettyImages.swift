@@ -35,6 +35,7 @@ enum JettyImages {
     enum Detail {
         static let modifyRequest = "square.and.pencil"
         static let modifyResponse = "arrow.down.doc"
+        static let delay = "timer"
     }
 
     enum History {

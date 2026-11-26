@@ -51,17 +51,17 @@ final class JettyListViewModel: ObservableObject {
     }
 
     private func merged(calls: [JettyRecord], live: [JettyLiveCall]) -> [JettyListEntry] {
-        let liveEntries = live.map { JettyListEntry(record: $0.record, isLive: true, percent: $0.percent) }
+        let storedIDs = Set(calls.map(\.id))
+        let liveEntries = live
+            .filter { !storedIDs.contains($0.id) }
+            .map { JettyListEntry(record: $0.record, isLive: true, percent: $0.percent) }
         switch mode {
         case .filtered:
             var seen: Set<String> = []
             let finished = calls.map { JettyListEntry(record: $0, isLive: false, percent: nil) }
             return (liveEntries + finished).filter { seen.insert($0.record.endpointKey).inserted }
         case .all:
-            let liveIDs = Set(live.map(\.id))
-            let finished = calls
-                .filter { !liveIDs.contains($0.id) }
-                .map { JettyListEntry(record: $0, isLive: false, percent: nil) }
+            let finished = calls.map { JettyListEntry(record: $0, isLive: false, percent: nil) }
             return liveEntries + finished
         }
     }

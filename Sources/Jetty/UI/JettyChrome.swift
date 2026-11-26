@@ -136,19 +136,33 @@ struct JettyRecordMeta: View {
 
     var body: some View {
         let time = record.date.formatted(date: .omitted, time: .standard)
-        let rest = liveStatus != nil || record.blocked
-            ? "  ·  \(time)"
-            : "\(mark)  ·  \(record.formattedDuration)  ·  \(time)"
         let color: Color = liveStatus == nil ? JettyAppearance.statusColor(for: record) : .blue
-        return (
+        let showsDuration = liveStatus == nil && !record.blocked
+        return HStack(spacing: 0) {
             Text(liveStatus ?? record.statusText)
                 .font(.system(size: 12, weight: .semibold))
-                .foregroundColor(color)
-            + Text(rest)
+                .foregroundStyle(color)
+            if showsDuration {
+                Text(mark.isEmpty ? "  ·  " : mark + "  ·  ")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                durationBadge
+            }
+            Text("  ·  \(time)")
                 .font(.caption)
-                .foregroundColor(.secondary)
-        )
+                .foregroundStyle(.secondary)
+        }
         .lineLimit(1)
+    }
+
+    private var durationBadge: some View {
+        let color = JettyAppearance.durationColor(for: record.duration)
+        return Text(record.formattedDuration)
+            .font(.caption.weight(.semibold))
+            .foregroundStyle(color)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 2)
+            .background(color.opacity(0.16), in: Capsule())
     }
 }
 

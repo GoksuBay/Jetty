@@ -26,7 +26,10 @@ enum JettyAppearance {
     }
 
     static func statusColor(for record: JettyRecord) -> Color {
-        if record.blocked {
+        if record.urlErrorCode == URLError.Code.cancelled.rawValue {
+            return .secondary
+        }
+        if record.blocked || record.urlErrorCode == URLError.Code.timedOut.rawValue {
             return .orange
         }
         if let code = record.statusCode {
@@ -42,6 +45,17 @@ enum JettyAppearance {
             return .red
         }
         return .secondary
+    }
+
+    /// Under 500 ms is gray, under 2 s is orange, and anything longer is red.
+    static func durationColor(for duration: TimeInterval) -> Color {
+        if duration < 0.5 {
+            return .gray
+        }
+        if duration < 2 {
+            return .orange
+        }
+        return .red
     }
 }
 
