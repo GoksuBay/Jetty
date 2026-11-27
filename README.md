@@ -10,6 +10,21 @@ Nothing is uploaded. Records, blocks, modifiers, and delays stay in `UserDefault
 ![Tests](https://img.shields.io/badge/tests-Swift%20Testing-0A84FF)
 [![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
+## Contents
+
+- [Requirements](#requirements)
+- [Installation](#installation)
+- [Getting started](#getting-started)
+- [Inspector](#inspector)
+- [Blocking](#blocking)
+- [Modifiers](#modifiers)
+- [Delay and timeout](#delay-and-timeout)
+- [Endpoints](#endpoints)
+- [Storage](#storage)
+- [Testing](#testing)
+- [Limitations](#limitations)
+- [License](#license)
+
 ## Requirements
 
 | | |
