@@ -6,7 +6,6 @@
 //
 
 import Foundation
-
 enum JettyLimits {
     /// Newest calls kept in UserDefaults. Older ones are dropped.
     static let maxRecords = 50

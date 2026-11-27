@@ -8,6 +8,7 @@
 import Foundation
 
 /// What should happen to one call before anything is sent.
+
 struct JettyTrafficPlan {
     let endpoint: String
     let request: URLRequest

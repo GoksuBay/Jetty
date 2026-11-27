@@ -27,6 +27,7 @@ struct JettyRecord: Codable, Equatable, Hashable, Identifiable {
     /// `URLError` code when the call failed. Wins over the HTTP status in the list.
     let urlErrorCode: Int?
 
+    // MARK: - Initialization
     init(
         id: UUID,
         date: Date,
@@ -62,6 +63,8 @@ struct JettyRecord: Codable, Equatable, Hashable, Identifiable {
         self.responseModified = responseModified
         self.urlErrorCode = urlErrorCode
     }
+
+    // MARK: - Display
 
     var endpointKey: String {
         if let sourceEndpointKey, !sourceEndpointKey.isEmpty {
@@ -122,6 +125,8 @@ struct JettyRecord: Codable, Equatable, Hashable, Identifiable {
         case responseHeaders, responseBody, errorDescription, duration, blocked
         case sourceEndpointKey, requestModified, responseModified, urlErrorCode
     }
+
+    // MARK: - Codable
 
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)

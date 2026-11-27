@@ -6,183 +6,306 @@
 //
 
 import Combine
-import XCTest
+import Foundation
+import Testing
 @testable import Jetty
 
-final class JettyStoreTests: XCTestCase {
-    private var suiteName = ""
-    private var defaults: UserDefaults!
+extension JettyUnitTests {
 
-    override func setUp() {
-        super.setUp()
-        suiteName = "JettyStoreTests.\(UUID().uuidString)"
-        defaults = UserDefaults(suiteName: suiteName)
-        defaults.removePersistentDomain(forName: suiteName)
-    }
+    @Suite
+    struct Store {
+        @Test
+        func appendPublishesOnTheMainQueue() async {
+            // Arrange
+            let isolated = JettyTestSupport.isolatedDefaults()
+            defer { isolated.reset() }
+            let store = JettyStore(defaults: isolated.defaults, limit: 5)
+            let flag = MainFlag()
 
-    override func tearDown() {
-        defaults.removePersistentDomain(forName: suiteName)
-        defaults = nil
-        super.tearDown()
-    }
+            // Act
+            await confirmation { confirm in
+                let subscription = store.changes.sink { _ in
+                    flag.onMain = Thread.isMainThread
+                    confirm()
+                }
+                store.append(JettyTestSupport.record(url: "https://example.com/a", statusCode: 200))
+                try? await Task.sleep(for: .seconds(1))
+                withExtendedLifetime(subscription) {}
+            }
 
-    func testAppendPublishesOnTheMainQueue() {
-        let store = JettyStore(defaults: defaults, limit: 5)
-        let finished = expectation(description: "changed")
-        var calledOnMain = false
-        let subscription = store.changes.sink { _ in
-            calledOnMain = Thread.isMainThread
-            finished.fulfill()
+            // Assert
+            #expect(flag.onMain)
         }
 
-        store.append(makeRecord(url: "https://example.com/a"))
-        wait(for: [finished], timeout: 1)
+        @Test
+        func newestRecordIsFirst() {
+            // Arrange
+            let isolated = JettyTestSupport.isolatedDefaults()
+            defer { isolated.reset() }
+            let store = JettyStore(defaults: isolated.defaults, limit: 10)
+            store.append(JettyTestSupport.record(url: "https://example.com/a", statusCode: 200))
 
-        XCTAssertTrue(calledOnMain)
-        subscription.cancel()
+            // Act
+            store.append(JettyTestSupport.record(url: "https://example.com/b", statusCode: 200))
+            let records = store.records()
+
+            // Assert
+            #expect(records.map(\.url) == ["https://example.com/b", "https://example.com/a"])
+        }
+
+        @Test
+        func dropsRecordsBeyondTheLimit() {
+            // Arrange
+            let isolated = JettyTestSupport.isolatedDefaults()
+            defer { isolated.reset() }
+            let store = JettyStore(defaults: isolated.defaults, limit: 2)
+
+            // Act
+            store.append(JettyTestSupport.record(url: "https://example.com/alpha", statusCode: 200))
+            store.append(JettyTestSupport.record(url: "https://example.com/beta", statusCode: 200))
+            store.append(JettyTestSupport.record(url: "https://example.com/gamma", statusCode: 200))
+
+            // Assert
+            #expect(store.records().map(\.url) == ["https://example.com/gamma", "https://example.com/beta"])
+        }
+
+        @Test
+        func trimsStoredBodies() {
+            // Arrange
+            let isolated = JettyTestSupport.isolatedDefaults()
+            defer { isolated.reset() }
+            let store = JettyStore(defaults: isolated.defaults, limit: 5)
+            let body = String(repeating: "a", count: JettyLimits.maxBodyCharacters + 25)
+
+            // Act
+            store.append(JettyTestSupport.record(url: "https://example.com", requestBody: body, statusCode: 200))
+            let stored = store.records()[0].requestBody
+
+            // Assert
+            #expect(stored?.count == JettyLimits.maxBodyCharacters + 1)
+            #expect(stored?.hasSuffix("…") == true)
+        }
+
+        @Test
+        func clearRemovesRecords() {
+            // Arrange
+            let isolated = JettyTestSupport.isolatedDefaults()
+            defer { isolated.reset() }
+            let store = JettyStore(defaults: isolated.defaults, limit: 5)
+            store.append(JettyTestSupport.record(url: "https://example.com", statusCode: 200))
+
+            // Act
+            store.clear()
+
+            // Assert
+            #expect(store.records().isEmpty)
+            #expect(store.calls().isEmpty)
+        }
+
+        @Test
+        func sameEndpointIsListedOnceAndHistoryKeepsEachCall() {
+            // Arrange
+            JettyRoutes.shared.reset()
+            defer { JettyRoutes.shared.reset() }
+            let isolated = JettyTestSupport.isolatedDefaults()
+            defer { isolated.reset() }
+            let store = JettyStore(defaults: isolated.defaults, limit: 5)
+            store.append(JettyTestSupport.record(url: "https://example.com/catalog/products/product123", statusCode: 200))
+
+            // Act
+            store.append(JettyTestSupport.record(url: "https://example.com/catalog/products/product456", statusCode: 500))
+            let records = store.records()
+
+            // Assert
+            #expect(records.count == 1)
+            #expect(records[0].statusCode == 500)
+            #expect(records[0].pathText == "example.com/catalog/products/{productNumber}")
+            #expect(store.history(for: records[0].endpointKey).map(\.url) == [
+                "https://example.com/catalog/products/product456",
+                "https://example.com/catalog/products/product123"
+            ])
+        }
+
+        @Test
+        func historyDropsOldestCallsForOneEndpoint() {
+            // Arrange
+            JettyRoutes.shared.reset()
+            defer { JettyRoutes.shared.reset() }
+            let isolated = JettyTestSupport.isolatedDefaults()
+            defer { isolated.reset() }
+            let store = JettyStore(defaults: isolated.defaults, limit: 10, historyLimit: 2)
+
+            // Act
+            store.append(JettyTestSupport.record(url: "https://example.com/catalog/products/product1", statusCode: 200))
+            store.append(JettyTestSupport.record(url: "https://example.com/catalog/products/product2", statusCode: 200))
+            store.append(JettyTestSupport.record(url: "https://example.com/catalog/products/product3", statusCode: 200))
+            let history = store.history(for: store.records()[0].endpointKey)
+
+            // Assert
+            #expect(history.map(\.url) == [
+                "https://example.com/catalog/products/product3",
+                "https://example.com/catalog/products/product2"
+            ])
+        }
+
+        @Test
+        func oneEndpointCannotFillTheLog() {
+            // Arrange
+            JettyRoutes.shared.reset()
+            defer { JettyRoutes.shared.reset() }
+            let isolated = JettyTestSupport.isolatedDefaults()
+            defer { isolated.reset() }
+            let store = JettyStore(defaults: isolated.defaults, limit: 3, historyLimit: 1)
+
+            // Act
+            store.append(JettyTestSupport.record(url: "https://example.com/alpha", statusCode: 200))
+            store.append(JettyTestSupport.record(url: "https://example.com/beta", statusCode: 200))
+            store.append(JettyTestSupport.record(url: "https://example.com/catalog/products/product1", statusCode: 200))
+            store.append(JettyTestSupport.record(url: "https://example.com/catalog/products/product2", statusCode: 200))
+
+            // Assert
+            #expect(store.calls().map(\.url) == [
+                "https://example.com/catalog/products/product2",
+                "https://example.com/beta",
+                "https://example.com/alpha"
+            ])
+        }
+
+        @Test
+        func deleteRemovesOneCall() {
+            // Arrange
+            JettyRoutes.shared.reset()
+            defer { JettyRoutes.shared.reset() }
+            let isolated = JettyTestSupport.isolatedDefaults()
+            defer { isolated.reset() }
+            let store = JettyStore(defaults: isolated.defaults, limit: 5)
+            store.append(JettyTestSupport.record(url: "https://example.com/catalog/products/product123", statusCode: 200))
+            store.append(JettyTestSupport.record(url: "https://example.com/catalog/products/product456", statusCode: 500))
+            let newest = store.calls()[0]
+
+            // Act
+            store.delete(id: newest.id)
+            let records = store.records()
+
+            // Assert
+            #expect(records.count == 1)
+            #expect(records[0].url == "https://example.com/catalog/products/product123")
+            #expect(store.history(for: records[0].endpointKey).map(\.url) == [
+                "https://example.com/catalog/products/product123"
+            ])
+        }
+
+        @Test
+        func clearHistoryRemovesOnlyThatEndpoint() {
+            // Arrange
+            JettyRoutes.shared.reset()
+            defer { JettyRoutes.shared.reset() }
+            let isolated = JettyTestSupport.isolatedDefaults()
+            defer { isolated.reset() }
+            let store = JettyStore(defaults: isolated.defaults, limit: 5)
+            store.append(JettyTestSupport.record(url: "https://example.com/alpha", statusCode: 200))
+            store.append(JettyTestSupport.record(url: "https://example.com/catalog/products/product123", statusCode: 200))
+            store.append(JettyTestSupport.record(url: "https://example.com/catalog/products/product456", statusCode: 200))
+            let endpoint = store.records()[0].endpointKey
+
+            // Act
+            store.clearHistory(for: endpoint)
+
+            // Assert
+            #expect(store.history(for: endpoint).isEmpty)
+            #expect(store.calls().map(\.url) == ["https://example.com/alpha"])
+        }
+
+        @Test
+        func blockedFlagRoundTrips() {
+            // Arrange
+            let isolated = JettyTestSupport.isolatedDefaults()
+            defer { isolated.reset() }
+            let store = JettyStore(defaults: isolated.defaults, limit: 5)
+
+            // Act
+            store.append(JettyTestSupport.record(
+                url: "https://example.com",
+                statusCode: nil,
+                errorDescription: "offline",
+                blocked: true
+            ))
+            let record = store.records()[0]
+
+            // Assert
+            #expect(record.blocked)
+            #expect(record.errorDescription == "offline")
+            #expect(record.statusText == "Blocked")
+        }
+
+        @Test
+        func urlErrorCodeRoundTrips() {
+            // Arrange
+            let isolated = JettyTestSupport.isolatedDefaults()
+            defer { isolated.reset() }
+            let store = JettyStore(defaults: isolated.defaults, limit: 5)
+
+            // Act
+            store.append(JettyTestSupport.record(
+                url: "https://example.com",
+                statusCode: 200,
+                urlErrorCode: URLError.cancelled.rawValue
+            ))
+            let record = store.records()[0]
+
+            // Assert
+            #expect(record.urlErrorCode == URLError.cancelled.rawValue)
+            #expect(record.statusText == "Cancelled")
+        }
+
+        @Test
+        func uniqueByEndpointKeepsTheNewestCall() {
+            // Arrange
+            JettyRoutes.shared.reset()
+            defer { JettyRoutes.shared.reset() }
+            let newest = JettyTestSupport.record(url: "https://example.com/catalog/products/product456", statusCode: 500)
+            let older = JettyTestSupport.record(url: "https://example.com/catalog/products/product123", statusCode: 200)
+
+            // Act
+            let rows = [newest, older].uniqueByEndpoint()
+
+            // Assert
+            #expect(rows.map(\.url) == [newest.url])
+        }
+
+        @Test
+        func deletingAnUnknownCallLeavesTheLog() {
+            // Arrange
+            let isolated = JettyTestSupport.isolatedDefaults()
+            defer { isolated.reset() }
+            let store = JettyStore(defaults: isolated.defaults, limit: 5)
+            let kept = JettyTestSupport.record(url: "https://example.com/alpha", statusCode: 200)
+            store.append(kept)
+
+            // Act
+            store.delete(id: UUID())
+
+            // Assert
+            #expect(store.calls().map(\.id) == [kept.id])
+        }
+
+        @Test
+        func clearingUnknownHistoryLeavesOtherCalls() {
+            // Arrange
+            let isolated = JettyTestSupport.isolatedDefaults()
+            defer { isolated.reset() }
+            let store = JettyStore(defaults: isolated.defaults, limit: 5)
+            store.append(JettyTestSupport.record(url: "https://example.com/alpha", statusCode: 200))
+
+            // Act
+            store.clearHistory(for: "GET example.com/missing")
+
+            // Assert
+            #expect(store.calls().map(\.url) == ["https://example.com/alpha"])
+        }
     }
+}
 
-    func testNewestRecordIsFirst() {
-        let store = JettyStore(defaults: defaults, limit: 10)
-        store.append(makeRecord(url: "https://example.com/a"))
-        store.append(makeRecord(url: "https://example.com/b"))
-
-        let records = store.records()
-        XCTAssertEqual(records.map(\.url), ["https://example.com/b", "https://example.com/a"])
-    }
-
-    func testDropsRecordsBeyondTheLimit() {
-        let store = JettyStore(defaults: defaults, limit: 2)
-        store.append(makeRecord(url: "https://example.com/alpha"))
-        store.append(makeRecord(url: "https://example.com/beta"))
-        store.append(makeRecord(url: "https://example.com/gamma"))
-
-        XCTAssertEqual(store.records().map(\.url), ["https://example.com/gamma", "https://example.com/beta"])
-    }
-
-    func testTrimsStoredBodies() {
-        let store = JettyStore(defaults: defaults, limit: 5)
-        let body = String(repeating: "a", count: JettyLimits.maxBodyCharacters + 25)
-        store.append(makeRecord(url: "https://example.com", requestBody: body))
-
-        let stored = store.records()[0].requestBody
-        XCTAssertEqual(stored?.count, JettyLimits.maxBodyCharacters + 1)
-        XCTAssertTrue(stored?.hasSuffix("…") == true)
-    }
-
-    func testClearRemovesRecords() {
-        let store = JettyStore(defaults: defaults, limit: 5)
-        store.append(makeRecord(url: "https://example.com"))
-        store.clear()
-        XCTAssertTrue(store.records().isEmpty)
-    }
-
-    func testSameEndpointIsListedOnceAndHistoryKeepsEachCall() {
-        JettyRoutes.shared.reset()
-        let store = JettyStore(defaults: defaults, limit: 5)
-        store.append(makeRecord(url: "https://example.com/loadsheet/signed/flight123"))
-        store.append(makeRecord(url: "https://example.com/loadsheet/signed/flight456", statusCode: 500))
-
-        let records = store.records()
-        XCTAssertEqual(records.count, 1)
-        XCTAssertEqual(records[0].statusCode, 500)
-        XCTAssertEqual(records[0].pathText, "example.com/loadsheet/signed/{flightNumber}")
-        XCTAssertEqual(store.history(for: records[0].endpointKey).map(\.url), [
-            "https://example.com/loadsheet/signed/flight456",
-            "https://example.com/loadsheet/signed/flight123"
-        ])
-    }
-
-    func testHistoryDropsOldestCallsForOneEndpoint() {
-        JettyRoutes.shared.reset()
-        let store = JettyStore(defaults: defaults, limit: 10, historyLimit: 2)
-        store.append(makeRecord(url: "https://example.com/loadsheet/signed/flight1"))
-        store.append(makeRecord(url: "https://example.com/loadsheet/signed/flight2"))
-        store.append(makeRecord(url: "https://example.com/loadsheet/signed/flight3"))
-
-        let history = store.history(for: store.records()[0].endpointKey)
-        XCTAssertEqual(history.map(\.url), [
-            "https://example.com/loadsheet/signed/flight3",
-            "https://example.com/loadsheet/signed/flight2"
-        ])
-    }
-
-    func testOneEndpointCannotFillTheLog() {
-        JettyRoutes.shared.reset()
-        let store = JettyStore(defaults: defaults, limit: 3, historyLimit: 1)
-        store.append(makeRecord(url: "https://example.com/alpha"))
-        store.append(makeRecord(url: "https://example.com/beta"))
-        store.append(makeRecord(url: "https://example.com/loadsheet/signed/flight1"))
-        store.append(makeRecord(url: "https://example.com/loadsheet/signed/flight2"))
-
-        XCTAssertEqual(store.calls().map(\.url), [
-            "https://example.com/loadsheet/signed/flight2",
-            "https://example.com/beta",
-            "https://example.com/alpha"
-        ])
-    }
-
-    func testDeleteRemovesOneCall() {
-        JettyRoutes.shared.reset()
-        let store = JettyStore(defaults: defaults, limit: 5)
-        store.append(makeRecord(url: "https://example.com/loadsheet/signed/flight123"))
-        store.append(makeRecord(url: "https://example.com/loadsheet/signed/flight456", statusCode: 500))
-
-        let newest = store.calls()[0]
-        store.delete(id: newest.id)
-
-        let records = store.records()
-        XCTAssertEqual(records.count, 1)
-        XCTAssertEqual(records[0].url, "https://example.com/loadsheet/signed/flight123")
-        XCTAssertEqual(store.history(for: records[0].endpointKey).map(\.url), [
-            "https://example.com/loadsheet/signed/flight123"
-        ])
-    }
-
-    func testClearHistoryRemovesOnlyThatEndpoint() {
-        JettyRoutes.shared.reset()
-        let store = JettyStore(defaults: defaults, limit: 5)
-        store.append(makeRecord(url: "https://example.com/alpha"))
-        store.append(makeRecord(url: "https://example.com/loadsheet/signed/flight123"))
-        store.append(makeRecord(url: "https://example.com/loadsheet/signed/flight456"))
-
-        let endpoint = store.records()[0].endpointKey
-        store.clearHistory(for: endpoint)
-
-        XCTAssertTrue(store.history(for: endpoint).isEmpty)
-        XCTAssertEqual(store.calls().map(\.url), ["https://example.com/alpha"])
-    }
-
-    func testBlockedFlagRoundTrips() {
-        let store = JettyStore(defaults: defaults, limit: 5)
-        store.append(makeRecord(url: "https://example.com", blocked: true, errorDescription: "offline"))
-
-        let record = store.records()[0]
-        XCTAssertTrue(record.blocked)
-        XCTAssertEqual(record.errorDescription, "offline")
-        XCTAssertEqual(record.statusText, "Blocked")
-    }
-
-    private func makeRecord(
-        url: String,
-        requestBody: String? = nil,
-        statusCode: Int? = nil,
-        blocked: Bool = false,
-        errorDescription: String? = nil
-    ) -> JettyRecord {
-        JettyRecord(
-            id: UUID(),
-            date: Date(),
-            method: "GET",
-            url: url,
-            requestHeaders: ["Accept": "application/json"],
-            requestBody: requestBody,
-            statusCode: blocked ? nil : (statusCode ?? 200),
-            responseHeaders: [:],
-            responseBody: nil,
-            errorDescription: errorDescription,
-            duration: 0.12,
-            blocked: blocked
-        )
-    }
+private final class MainFlag: @unchecked Sendable {
+    var onMain = false
 }

@@ -10,7 +10,9 @@ import Foundation
 /// Turns a concrete URL into one blockable endpoint.
 /// Path templates such as `loadsheet/signed/{flightId}` collapse every flight id into a single row.
 /// Query values are dropped, so only the parameter names remain.
+
 enum JettyEndpoint {
+
     static func key(method: String, url: URL?) -> String {
         let verb = method.uppercased()
         let path = displayPath(for: url)
@@ -66,6 +68,7 @@ enum JettyEndpoint {
         return values
     }
 
+    // MARK: - Private
     private static func queryNames(from url: URL) -> String {
         guard let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems, !items.isEmpty else {
             return ""
@@ -77,6 +80,7 @@ enum JettyEndpoint {
 }
 
 /// Suffix patterns registered by the app. `{name}` matches one path segment.
+
 final class JettyRoutes {
     static let shared = JettyRoutes()
 
@@ -167,6 +171,7 @@ final class JettyRoutes {
 }
 
 /// Endpoints whose switch is off. Missing endpoints stay allowed.
+
 final class JettyGate {
     static let shared = JettyGate()
 
@@ -175,6 +180,7 @@ final class JettyGate {
     private let lock = JettyLock()
     let changes = JettySignal()
 
+    // MARK: - Initialization
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
     }
@@ -207,6 +213,7 @@ final class JettyGate {
         changes.send()
     }
 
+    // MARK: - Private
     private func blockedEndpoints() -> Set<String> {
         Set(defaults.stringArray(forKey: key) ?? [])
     }

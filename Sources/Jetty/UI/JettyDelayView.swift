@@ -11,10 +11,13 @@ struct JettyDelayView: View {
     @ObservedObject var model: JettyInspectorModel
     @StateObject private var viewModel: JettyDelayViewModel
 
+    // MARK: - Initialization
     init(route: JettyDelayViewContracts.Route, model: JettyInspectorModel) {
         self.model = model
         _viewModel = StateObject(wrappedValue: JettyDelayViewModel(route: route))
     }
+
+    // MARK: - Body
 
     var body: some View {
         List {
@@ -63,6 +66,7 @@ struct JettyDelayView: View {
         .jettyNavigationTitle(JettyStrings.Delay.title)
     }
 
+    // MARK: - Private
     private func binding(_ keyPath: WritableKeyPath<JettyDelay, Bool>) -> Binding<Bool> {
         Binding(
             get: { viewModel.delay[keyPath: keyPath] },

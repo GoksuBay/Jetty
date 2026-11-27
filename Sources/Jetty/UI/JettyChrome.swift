@@ -7,6 +7,8 @@
 
 import SwiftUI
 
+// MARK: - Badges
+
 struct JettyBadge: View {
     let title: String
     let color: Color
@@ -113,6 +115,8 @@ struct JettyChip: View {
     }
 }
 
+// MARK: - Records
+
 struct JettyRecordTitle: View {
     let text: String
     var monospaced = false
@@ -176,6 +180,8 @@ struct JettyNote: View {
             .foregroundStyle(color)
     }
 }
+
+// MARK: - Controls
 
 struct JettyCloseButton: View {
     let action: () -> Void
@@ -272,6 +278,8 @@ struct JettySectionLabel: View {
     }
 }
 
+// MARK: - Actions
+
 struct JettyActionLink<Destination: Hashable>: View {
     let destination: Destination
     let title: String
@@ -326,6 +334,8 @@ struct JettyToastBanner: View {
             .shadow(color: .black.opacity(0.12), radius: 16, y: 6)
     }
 }
+
+// MARK: - Screen
 
 extension View {
     func jettyScreen() -> some View {

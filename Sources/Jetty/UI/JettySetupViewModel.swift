@@ -11,6 +11,7 @@ import Foundation
 final class JettySetupViewModel: ObservableObject {
     @Published private(set) var settings: JettyLaunchOptions
 
+    // MARK: - Initialization
     init(settings: JettyLaunchOptions = JettyLaunchStore.shared.options) {
         self.settings = settings
     }

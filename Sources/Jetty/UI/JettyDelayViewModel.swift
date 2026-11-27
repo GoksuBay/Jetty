@@ -12,6 +12,7 @@ final class JettyDelayViewModel: ObservableObject {
     let record: JettyRecord
     @Published private(set) var delay: JettyDelay
 
+    // MARK: - Initialization
     init(route: JettyDelayViewContracts.Route) {
         record = route.record
         delay = JettyDelays.shared.setting(for: route.record.endpointKey) ?? JettyDelay()

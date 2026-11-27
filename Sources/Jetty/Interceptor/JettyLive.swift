@@ -8,6 +8,7 @@
 import Foundation
 
 /// A call that has left the device and has not finished yet.
+
 struct JettyLiveCall: Equatable, Identifiable {
     let id: UUID
     let record: JettyRecord
@@ -31,6 +32,7 @@ struct JettyLiveCall: Equatable, Identifiable {
 }
 
 /// In-memory calls. Finished calls move to `JettyStore` and leave this list.
+
 final class JettyLive {
     static let shared = JettyLive()
 
@@ -96,6 +98,7 @@ final class JettyLive {
         }
     }
 
+    // MARK: - Private
     private func notePercent(_ call: JettyLiveCall) -> Bool {
         guard let percent = call.percent else { return false }
         guard publishedPercent[call.id] != percent else { return false }

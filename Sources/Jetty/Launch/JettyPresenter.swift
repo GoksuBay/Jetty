@@ -51,6 +51,7 @@ enum JettyPresenter {
         }
     }
 
+    // MARK: - Private
     private static func retainedHost() -> JettyHostController {
         if let host { return host }
         let host = JettyHostController(rootView: JettyInspectorView())

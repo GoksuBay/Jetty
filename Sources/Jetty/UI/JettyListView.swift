@@ -13,6 +13,8 @@ struct JettyInspectorView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var path = NavigationPath()
 
+    // MARK: - Body
+
     var body: some View {
         NavigationStack(path: $path) {
             JettyListView(model: model, path: $path)
@@ -92,6 +94,7 @@ struct JettyListView: View {
     @EnvironmentObject private var toast: JettyToastCenter
     @State private var confirmClear = false
 
+    // MARK: - Initialization
     init(model: JettyInspectorModel, path: Binding<NavigationPath>) {
         self.model = model
         _path = path
@@ -100,6 +103,8 @@ struct JettyListView: View {
     private var rows: [JettyListEntry] {
         viewModel.rows(in: model.calls, live: model.live)
     }
+
+    // MARK: - Body
 
     var body: some View {
         Group {
@@ -141,6 +146,8 @@ struct JettyListView: View {
             action: Jetty.clear
         )
     }
+
+    // MARK: - Subviews
 
     private var listHeader: some View {
         VStack(spacing: 10) {
@@ -236,6 +243,8 @@ struct JettyListView: View {
             }
         }
     }
+
+    // MARK: - Private
 
     private func mark(for record: JettyRecord) -> String {
         let modification = viewModel.mode == .all

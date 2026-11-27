@@ -5,99 +5,243 @@
 //  Created by Goksu Bayram on 21.10.2026.
 //
 
-import XCTest
+import Combine
+import Foundation
+import Testing
 @testable import Jetty
 
-final class JettyLiveTests: XCTestCase {
-    func testPercentNeedsAKnownSize() {
-        let unknown = JettyLiveCall(id: UUID(), record: makeRecord(url: "https://example.com/a"), received: 20, expected: nil)
-        XCTAssertNil(unknown.percent)
-        XCTAssertEqual(unknown.statusText, "Sending")
+extension JettyUnitTests {
 
-        let empty = JettyLiveCall(id: UUID(), record: unknown.record, received: 0, expected: 0)
-        XCTAssertNil(empty.percent)
-    }
+    @Suite
+    struct Live {
+        @Test
+        func percentNeedsAKnownSize() {
+            // Arrange
+            let record = JettyTestSupport.record(url: "https://example.com/a")
+            let unknown = JettyLiveCall(id: UUID(), record: record, received: 20, expected: nil)
+            let empty = JettyLiveCall(id: UUID(), record: record, received: 0, expected: 0)
 
-    func testPercentUsesReceivedBytes() {
-        let id = UUID()
-        let record = makeRecord(url: "https://example.com/file")
-        var call = JettyLiveCall(id: id, record: record, received: 0, expected: 100)
-        XCTAssertEqual(call.percent, 0)
-        XCTAssertEqual(call.statusText, "Sending 0%")
+            // Act
+            let unknownPercent = unknown.percent
+            let unknownStatus = unknown.statusText
+            let emptyPercent = empty.percent
 
-        call.received = 42
-        XCTAssertEqual(call.percent, 42)
-        XCTAssertEqual(call.statusText, "Sending 42%")
+            // Assert
+            #expect(unknownPercent == nil)
+            #expect(unknownStatus == "Sending")
+            #expect(emptyPercent == nil)
+        }
 
-        call.received = 250
-        XCTAssertEqual(call.percent, 100)
-    }
+        @Test
+        func percentUsesReceivedBytes() {
+            // Arrange
+            var call = JettyLiveCall(
+                id: UUID(),
+                record: JettyTestSupport.record(url: "https://example.com/file"),
+                received: 0,
+                expected: 100
+            )
 
-    func testRegistryDropsTheCallWhenItEnds() {
-        let live = JettyLive()
-        let record = makeRecord(url: "https://example.com/file")
-        live.begin(JettyLiveCall(id: record.id, record: record, received: 0, expected: nil))
-        live.setExpected(id: record.id, bytes: 200)
-        live.addReceived(id: record.id, byteCount: 50)
+            // Act
+            let start = call.percent
+            let startStatus = call.statusText
+            call.received = 42
+            let middle = call.percent
+            let middleStatus = call.statusText
+            call.received = 250
+            let capped = call.percent
 
-        XCTAssertEqual(live.current().first?.percent, 25)
-        live.end(id: record.id)
-        XCTAssertTrue(live.current().isEmpty)
-        live.addReceived(id: record.id, byteCount: 10)
-        XCTAssertTrue(live.current().isEmpty)
-    }
+            // Assert
+            #expect(start == 0)
+            #expect(startStatus == "Sending 0%")
+            #expect(middle == 42)
+            #expect(middleStatus == "Sending 42%")
+            #expect(capped == 100)
+        }
 
-    func testFilteredListPrefersTheLiveCall() {
-        let viewModel = JettyListViewModel()
-        let finished = makeRecord(url: "https://example.com/alpha", statusCode: 200)
-        let liveRecord = makeRecord(url: "https://example.com/alpha")
-        let live = JettyLiveCall(id: liveRecord.id, record: liveRecord, received: 40, expected: 100)
+        @Test
+        func percentRoundsDown() {
+            // Arrange
+            let call = JettyLiveCall(
+                id: UUID(),
+                record: JettyTestSupport.record(url: "https://example.com/file"),
+                received: 199,
+                expected: 1_000
+            )
 
-        let rows = viewModel.rows(in: [finished], live: [live])
+            // Act
+            let percent = call.percent
 
-        XCTAssertEqual(rows.map(\.id), [liveRecord.id])
-        XCTAssertEqual(rows.first?.statusText, "Sending 40%")
-    }
+            // Assert
+            #expect(percent == 19)
+        }
 
-    func testAllListKeepsFinishedCallsUnderTheLiveOne() {
-        let viewModel = JettyListViewModel()
-        viewModel.mode = .all
-        let finished = makeRecord(url: "https://example.com/alpha", statusCode: 200)
-        let liveRecord = makeRecord(url: "https://example.com/beta")
-        let live = JettyLiveCall(id: liveRecord.id, record: liveRecord, received: 1, expected: nil)
+        @Test
+        func zeroBytesDoNotChangeProgress() {
+            // Arrange
+            let live = JettyLive()
+            let record = JettyTestSupport.record(url: "https://example.com/file")
+            live.begin(JettyLiveCall(id: record.id, record: record, received: 10, expected: nil))
+            live.setExpected(id: record.id, bytes: 100)
 
-        let rows = viewModel.rows(in: [finished], live: [live])
+            // Act
+            live.addReceived(id: record.id, byteCount: 0)
+            live.setExpected(id: record.id, bytes: 0)
+            let call = live.current().first
 
-        XCTAssertEqual(rows.map(\.id), [liveRecord.id, finished.id])
-        XCTAssertEqual(rows.map(\.statusText), ["Sending", "200"])
-    }
+            // Assert
+            #expect(call?.received == 10)
+            #expect(call?.expected == 100)
+            #expect(call?.percent == 10)
+        }
 
-    func testSearchMatchesTheSendingLabel() {
-        let viewModel = JettyListViewModel()
-        viewModel.query = "sending"
-        let finished = makeRecord(url: "https://example.com/alpha", statusCode: 200)
-        let liveRecord = makeRecord(url: "https://example.com/beta")
-        let live = JettyLiveCall(id: liveRecord.id, record: liveRecord, received: 0, expected: nil)
+        @Test
+        func newestLiveCallIsFirst() {
+            // Arrange
+            let live = JettyLive()
+            let first = JettyTestSupport.record(url: "https://example.com/a")
+            let second = JettyTestSupport.record(url: "https://example.com/b")
+            live.begin(JettyLiveCall(id: first.id, record: first, received: 0, expected: nil))
 
-        let rows = viewModel.rows(in: [finished], live: [live])
+            // Act
+            live.begin(JettyLiveCall(id: second.id, record: second, received: 0, expected: nil))
 
-        XCTAssertEqual(rows.map(\.id), [liveRecord.id])
-    }
+            // Assert
+            #expect(live.current().map(\.id) == [second.id, first.id])
+        }
 
-    private func makeRecord(url: String, statusCode: Int? = nil) -> JettyRecord {
-        JettyRecord(
-            id: UUID(),
-            date: Date(),
-            method: "GET",
-            url: url,
-            requestHeaders: [:],
-            requestBody: nil,
-            statusCode: statusCode,
-            responseHeaders: [:],
-            responseBody: nil,
-            errorDescription: nil,
-            duration: 0.2,
-            blocked: false
-        )
+        @Test
+        func registryDropsTheCallWhenItEnds() {
+            // Arrange
+            let live = JettyLive()
+            let record = JettyTestSupport.record(url: "https://example.com/file")
+            live.begin(JettyLiveCall(id: record.id, record: record, received: 0, expected: nil))
+            live.setExpected(id: record.id, bytes: 200)
+            live.addReceived(id: record.id, byteCount: 50)
+
+            // Act
+            let percent = live.current().first?.percent
+            live.end(id: record.id)
+            let afterEnd = live.current()
+            live.addReceived(id: record.id, byteCount: 10)
+
+            // Assert
+            #expect(percent == 25)
+            #expect(afterEnd.isEmpty)
+            #expect(live.current().isEmpty)
+        }
+
+        @Test
+        func samePercentDoesNotPublishAgain() async {
+            // Arrange
+            let live = JettyLive()
+            let record = JettyTestSupport.record(url: "https://example.com/file")
+
+            // Act
+            await confirmation(expectedCount: 2) { confirm in
+                let subscription = live.changes.sink { _ in
+                    confirm()
+                }
+                live.begin(JettyLiveCall(id: record.id, record: record, received: 0, expected: nil))
+                live.setExpected(id: record.id, bytes: 1_000)
+                live.addReceived(id: record.id, byteCount: 1)
+                try? await Task.sleep(for: .milliseconds(300))
+                withExtendedLifetime(subscription) {}
+            }
+
+            // Assert
+            #expect(live.current().first?.percent == 0)
+        }
+
+        @Test
+        func endingWithoutPublishDoesNotNotify() async {
+            // Arrange
+            let live = JettyLive()
+            let record = JettyTestSupport.record(url: "https://example.com/file")
+
+            // Act
+            await confirmation(expectedCount: 1) { confirm in
+                let subscription = live.changes.sink { _ in
+                    confirm()
+                }
+                live.begin(JettyLiveCall(id: record.id, record: record, received: 0, expected: nil))
+                live.end(id: record.id)
+                try? await Task.sleep(for: .milliseconds(300))
+                withExtendedLifetime(subscription) {}
+            }
+
+            // Assert
+            #expect(live.current().isEmpty)
+        }
+
+        @Test
+        func endingWithPublishNotifies() async {
+            // Arrange
+            let live = JettyLive()
+            let record = JettyTestSupport.record(url: "https://example.com/file")
+
+            // Act
+            await confirmation(expectedCount: 2) { confirm in
+                let subscription = live.changes.sink { _ in
+                    confirm()
+                }
+                live.begin(JettyLiveCall(id: record.id, record: record, received: 0, expected: nil))
+                live.end(id: record.id, publish: true)
+                try? await Task.sleep(for: .milliseconds(300))
+                withExtendedLifetime(subscription) {}
+            }
+
+            // Assert
+            #expect(live.current().isEmpty)
+        }
+
+        @Test
+        func filteredListPrefersTheLiveCall() {
+            // Arrange
+            let viewModel = JettyListViewModel()
+            let finished = JettyTestSupport.record(url: "https://example.com/alpha", statusCode: 200)
+            let liveRecord = JettyTestSupport.record(url: "https://example.com/alpha")
+            let live = JettyLiveCall(id: liveRecord.id, record: liveRecord, received: 40, expected: 100)
+
+            // Act
+            let rows = viewModel.rows(in: [finished], live: [live])
+
+            // Assert
+            #expect(rows.map(\.id) == [liveRecord.id])
+            #expect(rows.first?.statusText == "Sending 40%")
+        }
+
+        @Test
+        func allListKeepsFinishedCallsUnderTheLiveOne() {
+            // Arrange
+            let viewModel = JettyListViewModel()
+            viewModel.mode = .all
+            let finished = JettyTestSupport.record(url: "https://example.com/alpha", statusCode: 200)
+            let liveRecord = JettyTestSupport.record(url: "https://example.com/beta")
+            let live = JettyLiveCall(id: liveRecord.id, record: liveRecord, received: 1, expected: nil)
+
+            // Act
+            let rows = viewModel.rows(in: [finished], live: [live])
+
+            // Assert
+            #expect(rows.map(\.id) == [liveRecord.id, finished.id])
+            #expect(rows.map(\.statusText) == ["Sending", "200"])
+        }
+
+        @Test
+        func searchMatchesTheSendingLabel() {
+            // Arrange
+            let viewModel = JettyListViewModel()
+            viewModel.query = "sending"
+            let finished = JettyTestSupport.record(url: "https://example.com/alpha", statusCode: 200)
+            let liveRecord = JettyTestSupport.record(url: "https://example.com/beta")
+            let live = JettyLiveCall(id: liveRecord.id, record: liveRecord, received: 0, expected: nil)
+
+            // Act
+            let rows = viewModel.rows(in: [finished], live: [live])
+
+            // Assert
+            #expect(rows.map(\.id) == [liveRecord.id])
+        }
     }
 }

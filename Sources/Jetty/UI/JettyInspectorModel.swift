@@ -38,6 +38,7 @@ final class JettyInspectorModel: ObservableObject {
         calls.uniqueByEndpoint()
     }
 
+    // MARK: - Initialization
     init() {
         calls = JettyStore.shared.calls()
         live = JettyLive.shared.current()
@@ -46,6 +47,8 @@ final class JettyInspectorModel: ObservableObject {
         delays = JettyDelays.shared.all()
         observe()
     }
+
+    // MARK: - Observation
 
     private func observe() {
         JettyStore.shared.changes
@@ -111,6 +114,7 @@ final class JettyInspectorModel: ObservableObject {
         )
     }
 
+    // MARK: - Private
     private static func currentModifiers() -> [String: JettyModifierState] {
         let requests = JettyModifiers.shared.requests()
         let responses = JettyModifiers.shared.responses()

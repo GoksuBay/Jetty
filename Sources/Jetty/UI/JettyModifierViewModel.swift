@@ -29,6 +29,7 @@ final class JettyModifierViewModel: ObservableObject {
     static let methods = ["GET", "POST", "PUT", "PATCH", "DELETE"]
     static let statusCodes = ["200", "201", "204", "400", "401", "403", "404", "409", "422", "500", "503"]
 
+    // MARK: - Initialization
     init(route: JettyModifierViewContracts.Route) {
         self.record = route.record
         self.kind = route.kind
@@ -43,6 +44,7 @@ final class JettyModifierViewModel: ObservableObject {
         responseDraft = response
     }
 
+    // MARK: - Lifecycle
     deinit {
         flush()
     }
@@ -180,6 +182,7 @@ final class JettyModifierViewModel: ObservableObject {
         }
     }
 
+    // MARK: - Private
     private func header(_ id: UUID) -> JettyHeaderField? {
         headers.first { $0.id == id }
     }

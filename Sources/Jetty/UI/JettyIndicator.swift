@@ -16,6 +16,7 @@ final class JettyIndicator {
         return !window.isHidden && window.windowScene != nil
     }
 
+    // MARK: - Initialization
     init(scene: UIWindowScene) {
         let window = JettyPassThroughWindow(windowScene: scene)
         window.windowLevel = .alert + 1
@@ -37,6 +38,7 @@ final class JettyIndicator {
 }
 
 /// Full-screen window that only accepts touches on the floating control.
+
 final class JettyPassThroughWindow: UIWindow {
     override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
         let hit = super.hitTest(point, with: event)
@@ -68,6 +70,7 @@ private final class JettyIndicatorViewController: UIViewController {
     private var topConstraint: NSLayoutConstraint?
     private var lastBounds: CGRect = .zero
 
+    // MARK: - Lifecycle
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .clear
@@ -94,6 +97,7 @@ private final class JettyIndicatorViewController: UIViewController {
         snapToNearestSide(animated: false)
     }
 
+    // MARK: - Private
     private func configureButton() {
         iconButton.translatesAutoresizingMaskIntoConstraints = false
         iconButton.backgroundColor = UIColor(white: 0.12, alpha: 0.94)
@@ -140,6 +144,7 @@ private final class JettyIndicatorViewController: UIViewController {
     }
 
     /// Horizontal rest position is the nearer side. The vertical position stays where it was released.
+
     private func snapToNearestSide(animated: Bool) {
         guard let leadingConstraint, let topConstraint else { return }
         let width = iconButton.bounds.width

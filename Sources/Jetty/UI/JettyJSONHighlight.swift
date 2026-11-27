@@ -21,6 +21,8 @@ enum JettyJSONHighlight {
         let kind: Kind
     }
 
+    // MARK: - Coloring
+
     static func attributed(_ text: String) -> AttributedString {
         var result = AttributedString(text)
         result.font = .system(size: 13, design: .monospaced)
@@ -58,6 +60,9 @@ enum JettyJSONHighlight {
     }
 
     /// Colors matches without splitting a line. The active match stays on its own line so the row can scroll into view.
+
+    // MARK: - Lines
+
     static func highlightedLines(_ source: AttributedString, query: String, activeMatch: Int) -> [Line] {
         var colored = source
         let plain = String(source.characters)
@@ -136,6 +141,8 @@ enum JettyJSONHighlight {
         }
     }
 
+    // MARK: - Search
+
     static func matchRanges(in text: String, query: String) -> [Range<String.Index>] {
         let needle = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !needle.isEmpty else { return [] }
@@ -158,6 +165,8 @@ enum JettyJSONHighlight {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         return trimmed.hasPrefix("{") || trimmed.hasPrefix("[")
     }
+
+    // MARK: - Tokens
 
     static func tokens(in text: String) -> [Token] {
         var tokens: [Token] = []
@@ -201,6 +210,7 @@ enum JettyJSONHighlight {
         return tokens
     }
 
+    // MARK: - Private
     private static func color(_ kind: Kind) -> Color {
         switch kind {
         case .key: .purple
@@ -252,6 +262,8 @@ enum JettyJSONHighlight {
         return nil
     }
 }
+
+// MARK: - Headers
 
 enum JettyHeaderHighlight {
     static func attributed(_ headers: [String: String]) -> AttributedString {

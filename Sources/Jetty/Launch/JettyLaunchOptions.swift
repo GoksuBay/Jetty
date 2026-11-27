@@ -20,6 +20,7 @@ public struct JettyLaunchOptions: Codable, Equatable {
         buttonEnabled: true
     )
 
+    // MARK: - Initialization
     public init(
         shakeEnabled: Bool = false,
         tapEnabled: Bool = false,
@@ -56,6 +57,7 @@ final class JettyLaunchStore {
     private let lock = JettyLock()
     let changes = JettySignal()
 
+    // MARK: - Initialization
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
     }
@@ -80,6 +82,7 @@ final class JettyLaunchStore {
         write(options, replacing: false)
     }
 
+    // MARK: - Private
     private func write(_ options: JettyLaunchOptions, replacing: Bool) {
         var options = options
         options.normalize()

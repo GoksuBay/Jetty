@@ -11,6 +11,8 @@ struct JettySetupView: View {
     @StateObject private var viewModel = JettySetupViewModel()
     @EnvironmentObject private var toast: JettyToastCenter
 
+    // MARK: - Body
+
     var body: some View {
         List {
             Section {

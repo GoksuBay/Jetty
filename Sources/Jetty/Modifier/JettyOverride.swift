@@ -51,6 +51,7 @@ struct JettyResponseOverride: Codable, Equatable, Hashable {
     var body: String
     var parameters: [JettyParameterRule]
 
+    // MARK: - Initialization
     init(
         enabled: Bool,
         statusCode: Int,
@@ -212,6 +213,7 @@ enum JettyOverrideApplier {
         return (http, data)
     }
 
+    // MARK: - Private
     private static func replaceHeaders(on request: inout URLRequest, with headers: [String: String]) {
         for name in request.allHTTPHeaderFields?.keys ?? [:].keys {
             request.setValue(nil, forHTTPHeaderField: name)

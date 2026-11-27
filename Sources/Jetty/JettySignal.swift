@@ -9,6 +9,7 @@ import Combine
 import Foundation
 
 /// One-way event with no payload. Subscribers are called on the main queue.
+
 final class JettySignal: Publisher {
     typealias Output = Void
     typealias Failure = Never

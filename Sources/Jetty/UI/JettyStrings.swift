@@ -29,6 +29,9 @@ extension JettyModifierState {
 }
 
 enum JettyStrings {
+
+    // MARK: - Common
+
     enum Common {
         static let jetty = "Jetty"
         static let close = "Close"
@@ -67,6 +70,8 @@ enum JettyStrings {
         }
     }
 
+    // MARK: - List
+
     enum List {
         static let setup = "Setup"
         static let clear = "Clear"
@@ -92,11 +97,15 @@ enum JettyStrings {
         }
     }
 
+    // MARK: - Detail
+
     enum Detail {
         static let title = "Details"
         static let actions = "ACTIONS"
         static let allowFootnote = "Off skips the next call and fails it as a network error."
     }
+
+    // MARK: - History
 
     enum History {
         static let title = "Request history"
@@ -109,6 +118,8 @@ enum JettyStrings {
             "\(count) requests"
         }
     }
+
+    // MARK: - Modifier
 
     enum Modifier {
         static let requestTitle = "Modify Request"
@@ -141,6 +152,8 @@ enum JettyStrings {
         static let restored = "Headers and body restored"
     }
 
+    // MARK: - Payload
+
     enum Payload {
         static let request = "Request"
         static let response = "Response"
@@ -155,6 +168,8 @@ enum JettyStrings {
         }
     }
 
+    // MARK: - Setup
+
     enum Setup {
         static let title = "Setup"
         static let shake = "Shake"
@@ -168,6 +183,8 @@ enum JettyStrings {
             "\(count) taps"
         }
     }
+
+    // MARK: - Delay
 
     enum Delay {
         static let title = "Delay / Timeout"

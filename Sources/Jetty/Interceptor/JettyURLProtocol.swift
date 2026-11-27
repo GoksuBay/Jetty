@@ -13,6 +13,7 @@ import Foundation
 /// returns that response instead. An enabled request modifier is what gets sent.
 /// Delay, timeout, and slowdown are read again while the call is still running.
 @objc(JettyURLProtocol)
+
 final class JettyURLProtocol: URLProtocol {
     fileprivate static let handledKey = "com.jetty.handled"
 
@@ -69,6 +70,7 @@ final class JettyURLProtocol: URLProtocol {
         request
     }
 
+    // MARK: - Lifecycle
     override func startLoading() {
         let prepared = JettyRequestBuilder.prepared(request)
         let plan = JettyTraffic.plan(for: prepared)
@@ -121,6 +123,8 @@ final class JettyURLProtocol: URLProtocol {
         JettyStore.shared.append(makeRecord(response: httpResponse, error: URLError(.cancelled), blocked: false))
     }
 
+    // MARK: - Forwarding
+
     fileprivate func forward(response: URLResponse) {
         scheduler.async { [weak self] in
             guard let self, !self.hasFinished() else { return }
@@ -169,6 +173,8 @@ final class JettyURLProtocol: URLProtocol {
             self.pump()
         }
     }
+
+    // MARK: - Timing
 
     private func track() {
         delayWatch = JettyDelays.shared.changes.sink { [weak self] _ in
@@ -225,6 +231,8 @@ final class JettyURLProtocol: URLProtocol {
         timeoutWork = work
         scheduler.asyncAfter(deadline: .now() + remaining, execute: work)
     }
+
+    // MARK: - Delivery
 
     private func pump() {
         if hasFinished() { return }
@@ -345,6 +353,8 @@ final class JettyURLProtocol: URLProtocol {
         guard let slowdown = liveTiming()?.slowdown else { return false }
         return slowdown != .off
     }
+
+    // MARK: - Recording
 
     private func fail(_ error: URLError, notifyClient: Bool) {
         guard !hasFinished() else { return }
