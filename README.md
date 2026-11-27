@@ -8,6 +8,7 @@ Nothing is uploaded. Records, blocks, modifiers, and delays stay in `UserDefault
 ![Swift](https://img.shields.io/badge/Swift-5.9-F05138?logo=swift&logoColor=white)
 ![SPM](https://img.shields.io/badge/Swift%20Package%20Manager-compatible-4BC51D)
 ![Tests](https://img.shields.io/badge/tests-Swift%20Testing-0A84FF)
+[![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
 ## Requirements
 
@@ -205,4 +206,4 @@ Tests follow Arrange, Act, Assert. They cover routing, storage, modifiers, delay
 
 ## License
 
-No license is specified yet. All rights reserved by the copyright holder until one is added.
+Jetty is released under the [MIT License](LICENSE).
