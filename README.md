@@ -33,7 +33,7 @@ Jetty is a debug tool. Do not start it in a production build.
 ## Features
 
 ### 🌐 Network Inspector
-- **HTTP Monitoring:** Capture `URLSession` requests and responses, including calls made through Moya
+- **HTTP Monitoring:** Capture `URLSession` requests and responses
 - **Filtered and All:** Filtered is the default and shows one row per endpoint. All shows every stored call
 - **Live Progress:** An in-flight call reads **Sending**. When `Content-Length` is known, the row shows the received percentage
 - **Duration:** Under 500 ms is gray, 500 ms up to 2 s is orange, and 2 s or longer is red
@@ -104,7 +104,7 @@ Choose **Up to Next Major Version**, starting at `0.0.1`.
 
 ### Basic Setup
 
-Call `start()` once, before the first `URLSession` or Moya provider is created. Sessions created earlier are not captured.
+Call `start()` once, before the first `URLSession` is created. Sessions created earlier are not captured.
 
 #### UIKit
 
