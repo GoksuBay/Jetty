@@ -3,6 +3,7 @@
 </p>
 
 <p align="center">
+<img src="https://img.shields.io/badge/version-0.0.1-blue.svg"/>
 <img src="https://img.shields.io/badge/Platforms-iOS%2016.0+-blue.svg"/>
 <img src="https://img.shields.io/badge/Swift-5.9-F05138.svg?logo=swift&logoColor=white"/>
 <img src="https://img.shields.io/badge/SPM-compatible-4BC51D.svg"/>
@@ -41,10 +42,18 @@ Jetty is a debug tool. Do not start it in a production build.
 - **Share:** Copy the URL or a cURL command
 - **History:** Open the individual calls for one endpoint, swipe to delete a row, or clear that endpoint’s history
 
+<p align="center">
+<img src="Images/network-inspector.gif" alt="Opening the inspector, filtering calls, and reading a request" width="280"/>
+</p>
+
 ### 🚫 Blocking
 - **Per Endpoint:** Each endpoint has its own switch, on by default
 - **Offline Failure:** Turning a switch off skips the call and fails it with `URLError.notConnectedToInternet`
 - **Priority:** A block wins over a request modifier, a response mock, and a delay
+
+<p align="center">
+<img src="Images/blocking.gif" alt="Turning an endpoint off so the next call fails" width="280"/>
+</p>
 
 ### ✏️ Modifiers
 - **Request Modifier:** Replace the method, URL, headers, and body, then receive the real response. The row stays on the original endpoint
@@ -52,11 +61,19 @@ Jetty is a debug tool. Do not start it in a production build.
 - **Parameter Scope:** Limit a response mock to selected parameter values. An empty value, or `{name}`, matches every call
 - **Both On:** The app receives the mock and the request is not sent
 
+<p align="center">
+<img src="Images/modifiers.gif" alt="Modifying a response, including its status code" width="280"/>
+</p>
+
 ### ⏱️ Delay and Timeout
 - **Start Late:** Hold a call for 1–30 seconds before it is sent. A mock waits the same amount of time
 - **Timeout:** Fail the call with `URLError.timedOut` after 1–60 seconds, measured from the start of the call
 - **Slow Down:** Deliver the body at 20%, 50%, or 80% slower. Changing the rate applies to a call that is already running
 - **Live Updates:** A new timeout or slowdown is picked up while the call is in flight. Turning slowdown off flushes the remaining bytes
+
+<p align="center">
+<img src="Images/delay.gif" alt="Holding a call, timing it out, and slowing the response" width="280"/>
+</p>
 
 ### 🚪 Opening the Inspector
 - **Floating Button:** On by default. It snaps to the left or right edge and keeps the vertical position where it was released
@@ -73,7 +90,7 @@ Add to your `Package.swift`:
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/GoksuBay/Jetty.git", branch: "main")
+    .package(url: "https://github.com/GoksuBay/Jetty.git", from: "0.0.1")
 ]
 ```
 
@@ -83,7 +100,7 @@ Or add it through Xcode: `File` > `Add Package Dependencies` > Enter URL:
 https://github.com/GoksuBay/Jetty.git
 ```
 
-Replace the branch requirement with a version requirement after the first tagged release.
+Choose **Up to Next Major Version**, starting at `0.0.1`.
 
 ### Basic Setup
 
