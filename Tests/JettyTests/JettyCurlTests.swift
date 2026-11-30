@@ -97,6 +97,20 @@ extension JettyUnitTests {
         }
 
         @Test
+        func breaksAfterCommasWhenJSONIsIncomplete() {
+            // Arrange
+            let body = "{\"name\":\"a, b\",\"sku\":\"linen\""
+
+            // Act
+            let pretty = JettyText.prettyJSON(body)
+
+            // Assert
+            #expect(pretty.contains("\"a, b\",\n"))
+            #expect(pretty.contains("\"sku\" : \"linen"))
+            #expect(pretty.contains("\"a, b\"\n") == false)
+        }
+
+        @Test
         func highlightsJSONTokens() {
             // Arrange
             let text = "{\n  \"name\" : \"Ada\",\n  \"n\" : 2,\n  \"ok\" : true,\n  \"x\" : null\n}"

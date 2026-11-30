@@ -58,16 +58,16 @@ extension JettyUnitTests {
         }
 
         @Test
-        func previewMarksTruncatedText() {
+        func previewKeepsTheFullBody() {
             // Arrange
-            let data = Data(repeating: 65, count: JettyLimits.maxCapturedBytes + 10)
+            let data = Data(repeating: 65, count: 8_000)
 
             // Act
             let preview = JettyBodyPreview.string(from: data)
 
             // Assert
-            #expect(preview?.hasSuffix("\n… truncated") == true)
-            #expect(preview?.hasPrefix("A") == true)
+            #expect(preview?.count == 8_000)
+            #expect(preview?.hasSuffix("\n… truncated") == false)
         }
 
         @Test

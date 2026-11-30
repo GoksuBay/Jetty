@@ -49,7 +49,7 @@ final class JettyStore {
     func append(_ record: JettyRecord) {
         lock.withLock {
             var items = load()
-            items.insert(trimmed(record), at: 0)
+            items.insert(record, at: 0)
             save(capped(items))
         }
         changes.send()
@@ -111,33 +111,5 @@ final class JettyStore {
     private func save(_ records: [JettyRecord]) {
         guard let data = JettyJSONCoding.data(from: records) else { return }
         defaults.set(data, forKey: key)
-    }
-
-    private func trimmed(_ record: JettyRecord) -> JettyRecord {
-        JettyRecord(
-            id: record.id,
-            date: record.date,
-            method: record.method,
-            url: record.url,
-            requestHeaders: record.requestHeaders,
-            requestBody: limited(record.requestBody),
-            statusCode: record.statusCode,
-            responseHeaders: record.responseHeaders,
-            responseBody: limited(record.responseBody),
-            errorDescription: record.errorDescription,
-            duration: record.duration,
-            blocked: record.blocked,
-            sourceEndpointKey: record.sourceEndpointKey,
-            requestModified: record.requestModified,
-            responseModified: record.responseModified,
-            urlErrorCode: record.urlErrorCode
-        )
-    }
-
-    private func limited(_ text: String?) -> String? {
-        guard let text else { return nil }
-        guard text.count > JettyLimits.maxBodyCharacters else { return text }
-        let end = text.index(text.startIndex, offsetBy: JettyLimits.maxBodyCharacters)
-        return String(text[..<end]) + "…"
     }
 }

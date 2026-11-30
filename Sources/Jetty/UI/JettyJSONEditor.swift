@@ -39,8 +39,8 @@ struct JettyJSONEditor: View {
             matchIndex: matchIndex,
             onFinish: onFinish
         )
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .frame(height: height)
+        .frame(maxWidth: .infinity, alignment: .topLeading)
+        .frame(height: height, alignment: .top)
     }
 }
 
@@ -75,9 +75,16 @@ private struct JettyJSONEditorBox: UIViewRepresentable {
         view.textContainerInset = UIEdgeInsets(top: 8, left: 0, bottom: 8, right: 0)
         view.textContainer.lineFragmentPadding = 0
         view.textContainer.widthTracksTextView = true
-        view.isScrollEnabled = false
+        view.isScrollEnabled = true
+        view.alwaysBounceVertical = false
+        view.showsVerticalScrollIndicator = true
+        view.clipsToBounds = true
+        view.contentInsetAdjustmentBehavior = .never
+        view.automaticallyAdjustsScrollIndicatorInsets = false
+        view.contentInset = .zero
         view.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-        view.setContentHuggingPriority(.required, for: .vertical)
+        view.setContentCompressionResistancePriority(.required, for: .vertical)
+        view.setContentHuggingPriority(.defaultLow, for: .vertical)
         view.attributedText = JettyJSONHighlight.nsAttributed(text, query: query, activeMatch: matchIndex)
         return view
     }
@@ -134,7 +141,7 @@ private struct JettyJSONEditorBox: UIViewRepresentable {
         }
 
         func textViewDidChangeSelection(_ textView: UITextView) {
-            guard !updating else { return }
+            guard !updating, textView.isFirstResponder else { return }
             scrollCaret(of: textView)
         }
 
@@ -178,12 +185,13 @@ private struct JettyJSONEditorBox: UIViewRepresentable {
         }
 
         func reportHeight(of textView: UITextView) {
-            let width = textView.bounds.width
-            guard width > 0 else { return }
-            let fitting = ceil(textView.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude)).height)
-            guard abs(fitting - parent.height) > 0.5 else { return }
+            let width = textView.bounds.width > 1 ? textView.bounds.width : textView.frame.width
+            guard width > 1 else { return }
+            let height = JettySizingTextView.height(of: textView.attributedText, width: width, inset: textView.textContainerInset)
+            guard abs(height - parent.height) > 0.5 else { return }
+            textView.invalidateIntrinsicContentSize()
             DispatchQueue.main.async {
-                self.parent.height = fitting
+                self.parent.height = height
             }
         }
 
@@ -234,8 +242,36 @@ private struct JettyJSONEditorBox: UIViewRepresentable {
 private final class JettySizingTextView: UITextView {
     var onLayout: (() -> Void)?
 
+    override var intrinsicContentSize: CGSize {
+        let width = bounds.width > 1 ? bounds.width : UIScreen.main.bounds.width - 64
+        let height = Self.height(of: attributedText, width: width, inset: textContainerInset)
+        return CGSize(width: UIView.noIntrinsicMetric, height: height)
+    }
+
+    static func height(of text: NSAttributedString?, width: CGFloat, inset: UIEdgeInsets) -> CGFloat {
+        let storage = NSTextStorage()
+        if let text, text.length > 0 {
+            storage.setAttributedString(text)
+        } else {
+            let font = UIFont.monospacedSystemFont(ofSize: 13, weight: .regular)
+            storage.setAttributedString(NSAttributedString(string: " ", attributes: [.font: font]))
+        }
+        let containerWidth = max(width - inset.left - inset.right, 1)
+        let container = NSTextContainer(size: CGSize(width: containerWidth, height: .greatestFiniteMagnitude))
+        container.lineFragmentPadding = 0
+        let manager = NSLayoutManager()
+        manager.addTextContainer(container)
+        storage.addLayoutManager(manager)
+        manager.ensureLayout(for: container)
+        let used = manager.usedRect(for: container)
+        return max(ceil(used.height + inset.top + inset.bottom), 36)
+    }
+
     override func layoutSubviews() {
         super.layoutSubviews()
+        if contentInset != .zero {
+            contentInset = .zero
+        }
         onLayout?()
     }
 }

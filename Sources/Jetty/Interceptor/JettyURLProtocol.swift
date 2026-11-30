@@ -25,7 +25,6 @@ final class JettyURLProtocol: URLProtocol {
     private var preparedRequest: URLRequest?
     private var httpResponse: HTTPURLResponse?
     private var responsePreview = Data()
-    private var responseTruncated = false
     private var sourceEndpoint = ""
     private var requestWasModified = false
     private var responseWasModified = false
@@ -336,13 +335,7 @@ final class JettyURLProtocol: URLProtocol {
     }
 
     private func capture(_ data: Data) {
-        let remaining = JettyLimits.maxCapturedBytes - responsePreview.count
-        if remaining > 0 {
-            responsePreview.append(data.prefix(remaining))
-        }
-        if data.count > remaining {
-            responseTruncated = true
-        }
+        responsePreview.append(data)
     }
 
     private func liveTiming() -> JettyDelay? {
@@ -421,7 +414,7 @@ final class JettyURLProtocol: URLProtocol {
             requestBody: JettyBodyPreview.string(from: source.httpBody),
             statusCode: response?.statusCode,
             responseHeaders: response.map(Self.headers(from:)) ?? [:],
-            responseBody: JettyBodyPreview.string(from: responsePreview, truncated: responseTruncated),
+            responseBody: JettyBodyPreview.string(from: responsePreview),
             errorDescription: error?.localizedDescription,
             duration: Date().timeIntervalSince(startedAt),
             blocked: blocked,

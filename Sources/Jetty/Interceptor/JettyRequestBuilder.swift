@@ -8,20 +8,10 @@
 import Foundation
 
 enum JettyBodyPreview {
-    static func string(from data: Data?, truncated: Bool = false) -> String? {
+    static func string(from data: Data?) -> String? {
         guard let data, !data.isEmpty else { return nil }
-
-        let didTruncate = truncated || data.count > JettyLimits.maxCapturedBytes
-        var valid = Data(data.prefix(JettyLimits.maxCapturedBytes))
-        while !valid.isEmpty, String(data: valid, encoding: .utf8) == nil {
-            valid.removeLast()
-        }
-
-        guard !valid.isEmpty, var text = String(data: valid, encoding: .utf8) else {
+        guard let text = String(data: data, encoding: .utf8) else {
             return "<binary \(data.count) bytes>"
-        }
-        if didTruncate {
-            text += "\n… truncated"
         }
         return text
     }

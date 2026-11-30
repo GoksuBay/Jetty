@@ -70,20 +70,19 @@ extension JettyUnitTests {
         }
 
         @Test
-        func trimsStoredBodies() {
+        func keepsTheFullStoredBody() {
             // Arrange
             let isolated = JettyTestSupport.isolatedDefaults()
             defer { isolated.reset() }
             let store = JettyStore(defaults: isolated.defaults, limit: 5)
-            let body = String(repeating: "a", count: JettyLimits.maxBodyCharacters + 25)
+            let body = String(repeating: "a", count: 8_000)
 
             // Act
             store.append(JettyTestSupport.record(url: "https://example.com", requestBody: body, statusCode: 200))
             let stored = store.records()[0].requestBody
 
             // Assert
-            #expect(stored?.count == JettyLimits.maxBodyCharacters + 1)
-            #expect(stored?.hasSuffix("…") == true)
+            #expect(stored == body)
         }
 
         @Test

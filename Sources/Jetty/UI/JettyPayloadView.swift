@@ -25,12 +25,14 @@ struct JettyPayloadView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     ForEach(viewModel.lines) { line in
-                        Text(line.text)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .id(line.containsActiveMatch ? viewModel.matchAnchor : "line-\(line.id)")
+                        HStack(alignment: .firstTextBaseline, spacing: 0) {
+                            Text(line.text)
+                                .textSelection(.enabled)
+                            Spacer(minLength: 0)
+                        }
+                        .id(line.containsActiveMatch ? viewModel.matchAnchor : "line-\(line.id)")
                     }
                 }
-                .textSelection(.enabled)
                 .jettyCard()
                 .padding(16)
             }
