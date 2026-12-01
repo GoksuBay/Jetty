@@ -18,14 +18,14 @@ enum JettySlowdown: Int, Codable, CaseIterable, Equatable {
     var title: String {
         switch self {
         case .off:
-            return JettyStrings.Delay.off
+            return JettyStrings.Common.off
         case .twenty, .fifty, .eighty:
             return JettyStrings.Delay.slower(rawValue)
         }
     }
 
     var chipTitle: String {
-        self == .off ? JettyStrings.Delay.off : "\(rawValue)%"
+        self == .off ? JettyStrings.Common.off : JettyStrings.Delay.percent(rawValue)
     }
 
     /// Delivery rate. `nil` leaves the body at full speed.
@@ -68,16 +68,15 @@ struct JettyDelay: Codable, Equatable {
         if slowdown != .off {
             parts.append(slowdown.title)
         }
-        return parts.joined(separator: " · ")
+        return parts.joined(separator: JettyStrings.Common.shortSeparator)
     }
 
     mutating func clamp() {
-        startSeconds = min(30, max(1, startSeconds))
-        timeoutSeconds = min(60, max(1, timeoutSeconds))
+        startSeconds = startSeconds.clamped(to: JettyLimits.startSeconds)
+        timeoutSeconds = timeoutSeconds.clamped(to: JettyLimits.timeoutSeconds)
     }
 
     /// Seconds still left before the call should be sent. `0` means send now.
-
     func startRemaining(since start: Date, now: Date = Date()) -> TimeInterval {
         guard startEnabled else { return 0 }
         return max(0, TimeInterval(startSeconds) - now.timeIntervalSince(start))
@@ -102,14 +101,12 @@ struct JettyPacer {
 }
 
 enum JettyBodySlice {
-    static let size = 8_192
-
     static func pieces(of data: Data) -> [Data] {
         guard !data.isEmpty else { return [] }
         var pieces: [Data] = []
         var offset = 0
         while offset < data.count {
-            let end = min(offset + size, data.count)
+            let end = min(offset + JettyLimits.chunkSize, data.count)
             pieces.append(data.subdata(in: offset ..< end))
             offset = end
         }

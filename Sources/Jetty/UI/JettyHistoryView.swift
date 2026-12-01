@@ -80,7 +80,7 @@ struct JettyHistoryView: View {
         } label: {
             VStack(alignment: .leading, spacing: 4) {
                 JettyRecordTitle(text: record.url, monospaced: true, lineLimit: 3)
-                JettyRecordMeta(record: record, mark: record.modification.title.map(JettyStrings.Common.prefixed) ?? "")
+                JettyRecordMeta(record: record, mark: record.modification)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }

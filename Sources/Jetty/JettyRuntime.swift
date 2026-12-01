@@ -42,7 +42,7 @@ final class JettyRuntime {
             guard let self else { return }
             self.sceneCancellable = nil
             self.launchCancellable = nil
-            JettyTapMonitor.shared.apply(enabled: false, count: 3)
+            JettyTapMonitor.shared.disable()
             JettyPresenter.reset()
             self.indicator?.hide()
             self.indicator = nil
@@ -84,14 +84,9 @@ final class JettyRuntime {
     private func attachIndicator() {
         guard isRunning else { return }
         if indicator?.isVisible == true { return }
-        guard let scene = foregroundScene() else { return }
+        guard let scene = UIApplication.shared.foregroundScene else { return }
         let indicator = JettyIndicator(scene: scene)
         indicator.show()
         self.indicator = indicator
-    }
-
-    private func foregroundScene() -> UIWindowScene? {
-        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
-        return scenes.first { $0.activationState == .foregroundActive } ?? scenes.first
     }
 }

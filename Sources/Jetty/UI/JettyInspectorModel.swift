@@ -15,13 +15,13 @@ struct JettyModifierState: Equatable {
     var scopedValues: [String] = []
 
     var mark: JettyModification {
-        if responseDelivers {
-            return .mock
-        }
-        if requestEnabled {
-            return .edited
-        }
-        return .none
+        JettyModification(requestEdited: requestEnabled, responseMocked: responseDelivers)
+    }
+
+    var responseDetail: String {
+        guard responseDelivers else { return JettyStrings.Common.off }
+        guard !scopedValues.isEmpty else { return JettyStrings.Common.on }
+        return JettyStrings.Common.onScoped(scopedValues)
     }
 }
 
@@ -51,30 +51,21 @@ final class JettyInspectorModel: ObservableObject {
     // MARK: - Observation
 
     private func observe() {
-        JettyStore.shared.changes
+        refresh(on: JettyStore.shared.changes) { model in
+            model.calls = JettyStore.shared.calls()
+            model.live = JettyLive.shared.current()
+        }
+        refresh(on: JettyLive.shared.changes) { $0.live = JettyLive.shared.current() }
+        refresh(on: JettyGate.shared.changes) { $0.blockedEndpoints = JettyGate.shared.endpoints() }
+        refresh(on: JettyModifiers.shared.changes) { $0.modifiers = Self.currentModifiers() }
+        refresh(on: JettyDelays.shared.changes) { $0.delays = JettyDelays.shared.all() }
+    }
+
+    private func refresh(on signal: JettySignal, _ update: @escaping (JettyInspectorModel) -> Void) {
+        signal
             .sink { [weak self] _ in
-                self?.calls = JettyStore.shared.calls()
-                self?.live = JettyLive.shared.current()
-            }
-            .store(in: &cancellables)
-        JettyLive.shared.changes
-            .sink { [weak self] _ in
-                self?.live = JettyLive.shared.current()
-            }
-            .store(in: &cancellables)
-        JettyGate.shared.changes
-            .sink { [weak self] _ in
-                self?.blockedEndpoints = JettyGate.shared.endpoints()
-            }
-            .store(in: &cancellables)
-        JettyModifiers.shared.changes
-            .sink { [weak self] _ in
-                self?.modifiers = Self.currentModifiers()
-            }
-            .store(in: &cancellables)
-        JettyDelays.shared.changes
-            .sink { [weak self] _ in
-                self?.delays = JettyDelays.shared.all()
+                guard let self else { return }
+                update(self)
             }
             .store(in: &cancellables)
     }

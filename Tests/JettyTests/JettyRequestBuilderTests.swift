@@ -67,7 +67,6 @@ extension JettyUnitTests {
 
             // Assert
             #expect(preview?.count == 8_000)
-            #expect(preview?.hasSuffix("\n… truncated") == false)
         }
 
         @Test

@@ -11,6 +11,23 @@ struct JettyHeaderField: Codable, Equatable, Hashable, Identifiable {
     var id: UUID
     var name: String
     var value: String
+
+    static func fields(from headers: [String: String]) -> [JettyHeaderField] {
+        headers.keys.sorted().map { name in
+            JettyHeaderField(id: UUID(), name: name, value: headers[name] ?? "")
+        }
+    }
+}
+
+extension Array where Element == JettyHeaderField {
+    /// Rows without a name are skipped.
+    var dictionary: [String: String] {
+        reduce(into: [:]) { result, field in
+            let name = field.name.trimmed
+            guard !name.isEmpty else { return }
+            result[name] = field.value
+        }
+    }
 }
 
 struct JettyRequestOverride: Codable, Equatable, Hashable {
@@ -25,10 +42,8 @@ struct JettyRequestOverride: Codable, Equatable, Hashable {
             enabled: false,
             method: record.method,
             url: record.url,
-            headers: record.requestHeaders.keys.sorted().map { name in
-                JettyHeaderField(id: UUID(), name: name, value: record.requestHeaders[name] ?? "")
-            },
-            body: JettyOverrideText.editable(record.requestBody)
+            headers: JettyHeaderField.fields(from: record.requestHeaders),
+            body: record.requestBody ?? ""
         )
     }
 }
@@ -39,8 +54,8 @@ struct JettyParameterRule: Codable, Equatable, Hashable, Identifiable {
     var value: String
 
     var isWildcard: Bool {
-        let text = value.trimmingCharacters(in: .whitespacesAndNewlines)
-        return text.isEmpty || (text.hasPrefix("{") && text.hasSuffix("}") && text.count > 2)
+        let text = value.trimmed
+        return text.isEmpty || text.placeholderName != nil
     }
 }
 
@@ -67,7 +82,7 @@ struct JettyResponseOverride: Codable, Equatable, Hashable {
     }
 
     var delivers: Bool {
-        enabled && (100 ... 599).contains(statusCode)
+        enabled && JettyHTTP.validStatusCodes.contains(statusCode)
     }
 
     /// A filled parameter must equal the call. An empty value matches every call.
@@ -78,13 +93,13 @@ struct JettyResponseOverride: Codable, Equatable, Hashable {
         guard let url else { return false }
         let actual = JettyEndpoint.parameterValues(in: url)
         return rules.allSatisfy { rule in
-            actual[rule.name] == rule.value.trimmingCharacters(in: .whitespacesAndNewlines)
+            actual[rule.name] == rule.value.trimmed
         }
     }
 
     var scopedValues: [String] {
         parameters.compactMap { rule in
-            rule.isWildcard ? nil : rule.value.trimmingCharacters(in: .whitespacesAndNewlines)
+            rule.isWildcard ? nil : rule.value.trimmed
         }
     }
 
@@ -100,11 +115,9 @@ struct JettyResponseOverride: Codable, Equatable, Hashable {
     static func seeded(from record: JettyRecord) -> JettyResponseOverride {
         JettyResponseOverride(
             enabled: false,
-            statusCode: record.statusCode ?? 200,
-            headers: record.responseHeaders.keys.sorted().map { name in
-                JettyHeaderField(id: UUID(), name: name, value: record.responseHeaders[name] ?? "")
-            },
-            body: JettyOverrideText.editable(record.responseBody),
+            statusCode: record.statusCode ?? JettyHTTP.defaultStatusCode,
+            headers: JettyHeaderField.fields(from: record.responseHeaders),
+            body: record.responseBody ?? "",
             parameters: JettyEndpoint.parameters(in: record.url)
         )
     }
@@ -160,52 +173,35 @@ struct JettyResponseOverride: Codable, Equatable, Hashable {
     }
 }
 
-enum JettyOverrideText {
-    static func editable(_ text: String?) -> String {
-        guard let text, !text.isEmpty, text != "—" else { return "" }
-        let marker = "\n… truncated"
-        guard text.hasSuffix(marker) else { return text }
-        return String(text.dropLast(marker.count))
-    }
-}
-
 enum JettyOverrideApplier {
     static func request(_ override: JettyRequestOverride, onto request: URLRequest) -> URLRequest {
         guard override.enabled else { return request }
         var copy = request
-        let method = override.method.trimmingCharacters(in: .whitespacesAndNewlines)
+        let method = override.method.trimmed
         if !method.isEmpty {
             copy.httpMethod = method.uppercased()
         }
-        let urlText = override.url.trimmingCharacters(in: .whitespacesAndNewlines)
-        if let url = URL(string: urlText) {
-            let scheme = url.scheme?.lowercased()
-            if scheme == "http" || scheme == "https" {
-                copy.url = url
-            }
+        if let url = URL(string: override.url.trimmed), JettyHTTP.supports(url) {
+            copy.url = url
         }
-        replaceHeaders(on: &copy, with: fields(override.headers))
-        if override.body.isEmpty {
-            copy.httpBody = nil
-        } else {
-            copy.httpBody = Data(override.body.utf8)
-        }
+        replaceHeaders(on: &copy, with: override.headers.dictionary)
+        copy.httpBody = override.body.isEmpty ? nil : Data(override.body.utf8)
         return copy
     }
 
     static func response(_ override: JettyResponseOverride, url: URL) -> (HTTPURLResponse, Data)? {
         guard override.delivers else { return nil }
         let data = Data(override.body.utf8)
-        var headers = fields(override.headers)
-        let hasType = headers.keys.contains { $0.caseInsensitiveCompare("Content-Type") == .orderedSame }
+        var headers = override.headers.dictionary
+        let hasType = headers.keys.contains { $0.caseInsensitiveCompare(JettyHTTP.Header.contentType) == .orderedSame }
         if !override.body.isEmpty, !hasType {
-            headers["Content-Type"] = "application/json"
+            headers[JettyHTTP.Header.contentType] = JettyHTTP.Header.json
         }
-        headers["Content-Length"] = String(data.count)
+        headers[JettyHTTP.Header.contentLength] = String(data.count)
         guard let http = HTTPURLResponse(
             url: url,
             statusCode: override.statusCode,
-            httpVersion: "HTTP/1.1",
+            httpVersion: JettyHTTP.version,
             headerFields: headers
         ) else {
             return nil
@@ -215,21 +211,11 @@ enum JettyOverrideApplier {
 
     // MARK: - Private
     private static func replaceHeaders(on request: inout URLRequest, with headers: [String: String]) {
-        for name in request.allHTTPHeaderFields?.keys ?? [:].keys {
+        for name in (request.allHTTPHeaderFields ?? [:]).keys {
             request.setValue(nil, forHTTPHeaderField: name)
         }
         for (name, value) in headers {
             request.setValue(value, forHTTPHeaderField: name)
         }
-    }
-
-    private static func fields(_ headers: [JettyHeaderField]) -> [String: String] {
-        var result: [String: String] = [:]
-        for field in headers {
-            let name = field.name.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !name.isEmpty else { continue }
-            result[name] = field.value
-        }
-        return result
     }
 }

@@ -10,10 +10,7 @@ import Foundation
 enum JettyBodyPreview {
     static func string(from data: Data?) -> String? {
         guard let data, !data.isEmpty else { return nil }
-        guard let text = String(data: data, encoding: .utf8) else {
-            return "<binary \(data.count) bytes>"
-        }
-        return text
+        return String(data: data, encoding: .utf8) ?? JettyStrings.Payload.binary(data.count)
     }
 }
 
@@ -46,7 +43,7 @@ enum JettyStreamReader {
         }
 
         var data = Data()
-        let bufferSize = 8_192
+        let bufferSize = JettyLimits.chunkSize
         let buffer = UnsafeMutablePointer<UInt8>.allocate(capacity: bufferSize)
         defer { buffer.deallocate() }
 

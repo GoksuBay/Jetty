@@ -68,10 +68,7 @@ enum JettyPresenter {
     }
 
     private static func topPresenter() -> UIViewController? {
-        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
-        guard let scene = scenes.first(where: { $0.activationState == .foregroundActive }) ?? scenes.first else {
-            return nil
-        }
+        guard let scene = UIApplication.shared.foregroundScene else { return nil }
         let window = scene.windows.first(where: { $0 is JettyPassThroughWindow && !$0.isHidden })
             ?? scene.windows.first(where: { $0.isKeyWindow && !$0.isHidden })
             ?? scene.windows.first(where: { !$0.isHidden })

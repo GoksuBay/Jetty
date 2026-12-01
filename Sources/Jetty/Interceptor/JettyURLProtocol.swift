@@ -47,17 +47,12 @@ final class JettyURLProtocol: URLProtocol {
     private var didStartNetwork = false
     private var appliedSlowdown: JettySlowdown = .off
     private var allowsCellular = true
-    private var requestTimeout: TimeInterval = 60
+    private var requestTimeout = JettyHTTP.defaultTimeout
 
     override class func canInit(with request: URLRequest) -> Bool {
-        guard JettyRuntime.shared.isRunning else { return false }
-        guard let scheme = request.url?.scheme?.lowercased(), scheme == "http" || scheme == "https" else {
-            return false
-        }
-        if URLProtocol.property(forKey: handledKey, in: request) as? Bool == true {
-            return false
-        }
-        return true
+        JettyRuntime.shared.isRunning
+            && JettyHTTP.supports(request.url)
+            && URLProtocol.property(forKey: handledKey, in: request) as? Bool != true
     }
 
     override class func canInit(with task: URLSessionTask) -> Bool {
@@ -104,12 +99,7 @@ final class JettyURLProtocol: URLProtocol {
     }
 
     deinit {
-        let shouldRecord = stateLock.withLock { () -> Bool in
-            if didFinish { return false }
-            didFinish = true
-            return true
-        }
-        guard shouldRecord else { return }
+        guard markFinished() else { return }
         delayWatch?.cancel()
         startWork?.cancel()
         timeoutWork?.cancel()
@@ -155,11 +145,12 @@ final class JettyURLProtocol: URLProtocol {
                 self.fail(URLError(.cancelled), notifyClient: false)
                 return
             }
-            if self.isTimedOut() || Self.urlErrorCode(error) == URLError.Code.timedOut.rawValue {
+            let code = JettyHTTP.urlErrorCode(error)
+            if self.isTimedOut() || code == URLError.Code.timedOut.rawValue {
                 self.fail(URLError(.timedOut), notifyClient: true)
                 return
             }
-            if Self.urlErrorCode(error) == URLError.Code.cancelled.rawValue {
+            if code == URLError.Code.cancelled.rawValue {
                 self.fail(URLError(.cancelled), notifyClient: true)
                 return
             }
@@ -309,9 +300,9 @@ final class JettyURLProtocol: URLProtocol {
         URLProtocol.setProperty(true, forKey: Self.handledKey, in: mutable)
         loader.owner = self
         let configuration = URLSessionConfiguration.ephemeral
-        var limit = requestTimeout > 0 ? requestTimeout : 60
+        var limit = requestTimeout > 0 ? requestTimeout : JettyHTTP.defaultTimeout
         if let remaining = liveTiming()?.timeoutRemaining(since: startedAt) {
-            limit = max(0.2, remaining)
+            limit = max(JettyHTTP.minimumTimeout, remaining)
         }
         configuration.timeoutIntervalForRequest = limit
         configuration.timeoutIntervalForResource = limit
@@ -339,7 +330,7 @@ final class JettyURLProtocol: URLProtocol {
     }
 
     private func liveTiming() -> JettyDelay? {
-        JettyDelays.shared.setting(for: sourceEndpoint).flatMap { $0.isActive ? $0 : nil }
+        JettyDelays.shared.activeSetting(for: sourceEndpoint)
     }
 
     private func slowsNow() -> Bool {
@@ -376,20 +367,24 @@ final class JettyURLProtocol: URLProtocol {
         stateLock.withLock { stopRequested }
     }
 
-    private func finish(response: HTTPURLResponse?, error: Error?, blocked: Bool, notifyClient: Bool) {
-        let firstFinish = stateLock.withLock { () -> Bool in
+    /// `true` only for the first caller, so a call is recorded once.
+    private func markFinished() -> Bool {
+        stateLock.withLock { () -> Bool in
             if didFinish { return false }
             didFinish = true
             return true
         }
-        guard firstFinish else { return }
+    }
+
+    private func finish(response: HTTPURLResponse?, error: Error?, blocked: Bool, notifyClient: Bool) {
+        guard markFinished() else { return }
 
         delayWatch?.cancel()
         delayWatch = nil
         timeoutWork?.cancel()
         startWork?.cancel()
         pumpWork?.cancel()
-        JettyLive.shared.end(id: recordID, publish: Self.urlErrorCode(error) == URLError.Code.cancelled.rawValue)
+        JettyLive.shared.end(id: recordID, publish: JettyHTTP.urlErrorCode(error) == URLError.Code.cancelled.rawValue)
         JettyStore.shared.append(makeRecord(response: response, error: error, blocked: blocked))
         if notifyClient {
             if let error {
@@ -408,7 +403,7 @@ final class JettyURLProtocol: URLProtocol {
         return JettyRecord(
             id: recordID,
             date: startedAt,
-            method: (source.httpMethod ?? "GET").uppercased(),
+            method: (source.httpMethod ?? JettyHTTP.defaultMethod).uppercased(),
             url: source.url?.absoluteString ?? "",
             requestHeaders: source.allHTTPHeaderFields ?? [:],
             requestBody: JettyBodyPreview.string(from: source.httpBody),
@@ -421,18 +416,8 @@ final class JettyURLProtocol: URLProtocol {
             sourceEndpointKey: sourceEndpoint,
             requestModified: requestWasModified,
             responseModified: responseWasModified,
-            urlErrorCode: Self.urlErrorCode(error)
+            urlErrorCode: JettyHTTP.urlErrorCode(error)
         )
-    }
-
-    private static func urlErrorCode(_ error: Error?) -> Int? {
-        guard let error else { return nil }
-        if let urlError = error as? URLError {
-            return urlError.code.rawValue
-        }
-        let bridged = error as NSError
-        guard bridged.domain == NSURLErrorDomain else { return nil }
-        return bridged.code
     }
 
     private static func headers(from response: HTTPURLResponse) -> [String: String] {

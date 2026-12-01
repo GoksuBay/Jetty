@@ -64,7 +64,7 @@ struct JettyModifierView: View {
         }
         .listStyle(.plain)
         .jettyScreen()
-        .jettyNavigationTitle(kind.title)
+        .jettyNavigationTitle(kind.modifierTitle)
         .onDisappear { viewModel.flush() }
     }
 

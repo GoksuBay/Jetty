@@ -68,7 +68,6 @@ struct JettyIconRow: View {
     let title: String
     let symbol: String
     var detail: String?
-    var showsChevron = true
 
     var body: some View {
         HStack(spacing: 12) {
@@ -85,11 +84,9 @@ struct JettyIconRow: View {
                     .font(.subheadline.weight(.medium))
                     .foregroundStyle(.secondary)
             }
-            if showsChevron {
-                Image(systemName: JettyImages.Common.chevronRight)
-                    .font(.caption.weight(.bold))
-                    .foregroundStyle(.quaternary)
-            }
+            Image(systemName: JettyImages.Common.chevronRight)
+                .font(.caption.weight(.bold))
+                .foregroundStyle(.quaternary)
         }
         .padding(14)
         .foregroundStyle(.primary)
@@ -124,7 +121,7 @@ struct JettyRecordTitle: View {
 
     var body: some View {
         Text(text)
-            .font(monospaced ? .system(size: 13, design: .monospaced) : .subheadline)
+            .font(monospaced ? JettyAppearance.codeFont : .subheadline)
             .foregroundStyle(.primary)
             .lineLimit(lineLimit)
             .multilineTextAlignment(.leading)
@@ -133,26 +130,26 @@ struct JettyRecordTitle: View {
 
 struct JettyRecordMeta: View {
     let record: JettyRecord
-    /// Leading separator included, for example "  ·  Mock".
-    var mark = ""
+    var mark: JettyModification = .none
     /// Set while the call has not finished. Replaces the status and hides the duration.
     var liveStatus: String? = nil
 
     var body: some View {
+        let separator = JettyStrings.Common.separator
         let time = record.date.formatted(date: .omitted, time: .standard)
-        let color: Color = liveStatus == nil ? JettyAppearance.statusColor(for: record) : .blue
+        let color = liveStatus == nil ? JettyAppearance.statusColor(for: record) : JettyAppearance.liveColor
         let showsDuration = liveStatus == nil && !record.blocked
         return HStack(spacing: 0) {
             Text(liveStatus ?? record.statusText)
                 .font(.system(size: 12, weight: .semibold))
                 .foregroundStyle(color)
             if showsDuration {
-                Text(mark.isEmpty ? "  ·  " : mark + "  ·  ")
+                Text((mark.title.map { separator + $0 } ?? "") + separator)
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 durationBadge
             }
-            Text("  ·  \(time)")
+            Text(separator + time)
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }

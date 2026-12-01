@@ -9,15 +9,14 @@ import Foundation
 
 /// Captures URLSession traffic, stores it in UserDefaults, and shows a floating control.
 ///
-/// Call `start()` once, before the first `URLSession` or Moya provider is created.
+/// Call `start()` once, before the first `URLSession` is created.
 /// Each recorded request has its own switch, on by default. Turning one off skips
 /// later calls to that URL and fails them with `URLError.notConnectedToInternet`.
 /// A request modifier replaces the next call. A response modifier returns the saved
 /// status, headers, and body instead of contacting the server.
 /// A delay can hold the call, fail it as a timeout, or slow the response.
 public enum Jetty {
-    /// Installs request capture and shows the floating control.
-    /// Path patterns such as `loadsheet/signed/{flightId}`. A `{name}` piece matches any one segment.
+    /// Path patterns such as `products/{productId}/reviews`. A `{name}` piece matches any one segment.
     public static func registerRoutes(_ templates: [String]) {
         JettyRoutes.shared.register(templates)
     }

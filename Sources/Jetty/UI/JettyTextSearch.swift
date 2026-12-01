@@ -12,11 +12,11 @@ struct JettyTextSearch: Equatable {
     var index = 0
 
     var isActive: Bool {
-        !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        !query.trimmed.isEmpty
     }
 
     func count(in text: String) -> Int {
-        JettyJSONHighlight.matchRanges(in: text, query: query).count
+        Self.ranges(in: text, query: query).count
     }
 
     func label(in text: String) -> String {
@@ -39,5 +39,25 @@ struct JettyTextSearch: Equatable {
     mutating func clear() {
         query = ""
         index = 0
+    }
+
+    /// Case and accent insensitive matches. A blank query matches nothing.
+    static func ranges(in text: String, query: String) -> [Range<String.Index>] {
+        let needle = query.trimmed
+        guard !needle.isEmpty else { return [] }
+        var ranges: [Range<String.Index>] = []
+        var start = text.startIndex
+        while start < text.endIndex,
+              let found = text.range(of: needle, options: [.caseInsensitive, .diacriticInsensitive], range: start..<text.endIndex) {
+            ranges.append(found)
+            start = found.upperBound
+        }
+        return ranges
+    }
+
+    /// The match to focus, kept inside the matches that exist.
+    static func activeIndex(_ index: Int, matchCount: Int) -> Int? {
+        guard matchCount > 0 else { return nil }
+        return index.clamped(to: 0 ... matchCount - 1)
     }
 }

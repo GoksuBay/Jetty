@@ -60,31 +60,17 @@ struct JettyDetailView: View {
                     symbol: JettyImages.Common.history,
                     detail: "\(model.history(for: current.endpointKey).count)"
                 )
-                JettyActionButton(title: JettyStrings.Common.copyCurl, symbol: JettyImages.Common.copyCurl) {
-                    JettyClipboard.copy(JettyCurl.command(for: current))
-                    toast.show(JettyStrings.Common.curlCopied)
+                copyButton(.curl)
+                copyButton(.url)
+                ForEach(JettyExchange.allCases, id: \.self) { exchange in
+                    JettyActionLink(
+                        destination: JettyPayloadViewContracts.Route(record: current, kind: exchange),
+                        title: exchange.seeTitle,
+                        symbol: exchange.seeSymbol
+                    )
                 }
-                JettyActionButton(title: JettyStrings.Common.copyURL, symbol: JettyImages.Common.copyURL) {
-                    JettyClipboard.copy(current.url)
-                    toast.show(JettyStrings.Common.urlCopied)
-                }
-                JettyActionLink(
-                    destination: JettyPayloadViewContracts.Route(record: current, kind: .request),
-                    title: JettyStrings.Common.seeRequest,
-                    symbol: JettyImages.Common.seeRequest
-                )
-                JettyActionLink(
-                    destination: JettyPayloadViewContracts.Route(record: current, kind: .response),
-                    title: JettyStrings.Common.seeResponse,
-                    symbol: JettyImages.Common.seeResponse
-                )
-                JettyActionButton(title: JettyStrings.Common.copyRequest, symbol: JettyImages.Common.copy) {
-                    JettyClipboard.copy(current.requestDocument)
-                    toast.show(JettyStrings.Common.requestCopied)
-                }
-                JettyActionButton(title: JettyStrings.Common.copyResponse, symbol: JettyImages.Common.copyFilled) {
-                    JettyClipboard.copy(current.responseDocument)
-                    toast.show(JettyStrings.Common.responseCopied)
+                ForEach(JettyExchange.allCases, id: \.self) { exchange in
+                    copyButton(.document(exchange))
                 }
                 ShareLink(item: JettyCurl.command(for: current)) {
                     JettyIconRow(title: JettyStrings.Common.share, symbol: JettyImages.Common.share)
@@ -115,13 +101,19 @@ struct JettyDetailView: View {
 
     // MARK: - Subviews
 
+    private func copyButton(_ action: JettyCopyAction) -> some View {
+        JettyActionButton(title: action.title, symbol: action.symbol) {
+            action.perform(on: current, toast: toast)
+        }
+    }
+
     private var summaryCard: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 8) {
                 JettyBadge(title: current.method, color: JettyAppearance.methodColor(for: current.method))
                 JettyBadge(
                     title: liveCall?.statusText ?? current.statusText,
-                    color: liveCall == nil ? JettyAppearance.statusColor(for: current) : .blue
+                    color: liveCall == nil ? JettyAppearance.statusColor(for: current) : JettyAppearance.liveColor
                 )
                 if liveCall == nil {
                     JettyBadge(

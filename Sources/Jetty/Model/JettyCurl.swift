@@ -9,29 +9,21 @@ import Foundation
 
 enum JettyText {
     static func headers(_ headers: [String: String]) -> String {
-        guard !headers.isEmpty else { return "—" }
+        guard !headers.isEmpty else { return JettyStrings.Common.placeholder }
         return headers.keys.sorted().map { "\($0): \(headers[$0] ?? "")" }.joined(separator: "\n")
     }
 
     static func displayBody(_ text: String?) -> String {
-        guard let text, !text.isEmpty else { return "—" }
-        return formattedBody(text)
+        guard let text, !text.isEmpty else { return JettyStrings.Common.placeholder }
+        return prettyJSON(text)
     }
 
-    /// Pretty-prints JSON and keeps a truncation marker in place. Other text is unchanged.
-    static func formattedBody(_ text: String) -> String {
-        guard !text.isEmpty else { return text }
-        let marker = "\n… truncated"
-        guard text.hasSuffix(marker) else { return prettyJSON(text) }
-        let raw = String(text.dropLast(marker.count))
-        return prettyJSON(raw) + marker
-    }
-
+    /// Pretty-prints JSON. Other text is unchanged.
     static func prettyJSON(_ text: String) -> String {
         if let rendered = serializedJSON(text) {
             return rendered
         }
-        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmed = text.trimmed
         guard trimmed.first == "{" || trimmed.first == "[" else { return text }
         return loosePretty(trimmed)
     }
@@ -49,7 +41,7 @@ enum JettyText {
         return rendered
     }
 
-    /// Breaks after commas when the body is not complete JSON, such as a truncated response.
+    /// Breaks after commas when the body is not complete JSON, such as a response cut off by the server.
     private static func loosePretty(_ text: String) -> String {
         var output = ""
         var indent = 0
@@ -123,58 +115,68 @@ enum JettyCurl {
 }
 
 struct JettyPayloadContent {
+    static let bodyHeading = "\n\n\(JettyStrings.Payload.body)\n"
+
     let preface: String
     let headers: [String: String]
     let body: String
 
     var plain: String {
-        preface + JettyText.headers(headers) + "\n\nBody\n" + body
+        preface + JettyText.headers(headers) + Self.bodyHeading + body
     }
 }
 
 extension JettyRecord {
-    var requestContent: JettyPayloadContent {
+    func content(for exchange: JettyExchange) -> JettyPayloadContent {
+        switch exchange {
+        case .request:
+            JettyPayloadContent(
+                preface: requestPreface,
+                headers: requestHeaders,
+                body: JettyText.displayBody(requestBody)
+            )
+        case .response:
+            JettyPayloadContent(
+                preface: responsePreface,
+                headers: responseHeaders,
+                body: JettyText.displayBody(responseBody)
+            )
+        }
+    }
+
+    func document(for exchange: JettyExchange) -> String {
+        content(for: exchange).plain
+    }
+
+    // MARK: - Private
+    private var requestPreface: String {
         var lines = ["\(method) \(url)", ""]
         if requestModified {
-            lines.append("Edited request")
+            lines.append(JettyStrings.Payload.editedRequest)
             lines.append("")
         }
-        lines.append("Headers")
-        return JettyPayloadContent(
-            preface: lines.joined(separator: "\n") + "\n",
-            headers: requestHeaders,
-            body: JettyText.displayBody(requestBody)
-        )
+        return Self.preface(lines)
     }
 
-    var responseContent: JettyPayloadContent {
+    private var responsePreface: String {
         var lines = [statusText]
         if blocked {
-            lines.append("The request was not sent.")
+            lines.append(JettyStrings.Payload.notSent)
         }
         if responseModified {
-            lines.append("Mocked response. The request was not sent.")
+            lines.append(JettyStrings.Payload.mocked)
         } else if requestModified {
-            lines.append("Edited request")
+            lines.append(JettyStrings.Payload.editedRequest)
         }
-        lines.append("Duration: \(formattedDuration)")
+        lines.append(JettyStrings.Payload.duration(formattedDuration))
         if let errorDescription {
-            lines.append("Error: \(errorDescription)")
+            lines.append(JettyStrings.Payload.error(errorDescription))
         }
         lines.append("")
-        lines.append("Headers")
-        return JettyPayloadContent(
-            preface: lines.joined(separator: "\n") + "\n",
-            headers: responseHeaders,
-            body: JettyText.displayBody(responseBody)
-        )
+        return Self.preface(lines)
     }
 
-    var requestDocument: String {
-        requestContent.plain
-    }
-
-    var responseDocument: String {
-        responseContent.plain
+    private static func preface(_ lines: [String]) -> String {
+        (lines + [JettyStrings.Payload.headers]).joined(separator: "\n") + "\n"
     }
 }

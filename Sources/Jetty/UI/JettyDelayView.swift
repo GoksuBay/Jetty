@@ -29,7 +29,7 @@ struct JettyDelayView: View {
             Section {
                 Toggle(JettyStrings.Delay.startLate, isOn: binding(\.startEnabled))
                 if viewModel.delay.startEnabled {
-                    Stepper(value: seconds(\.startSeconds), in: 1 ... 30) {
+                    Stepper(value: binding(\.startSeconds), in: JettyLimits.startSeconds) {
                         Text(JettyStrings.Delay.seconds(viewModel.delay.startSeconds))
                     }
                 }
@@ -39,7 +39,7 @@ struct JettyDelayView: View {
             Section {
                 Toggle(JettyStrings.Delay.timeout, isOn: binding(\.timeoutEnabled))
                 if viewModel.delay.timeoutEnabled {
-                    Stepper(value: seconds(\.timeoutSeconds), in: 1 ... 60) {
+                    Stepper(value: binding(\.timeoutSeconds), in: JettyLimits.timeoutSeconds) {
                         Text(JettyStrings.Delay.seconds(viewModel.delay.timeoutSeconds))
                     }
                 }
@@ -67,16 +67,7 @@ struct JettyDelayView: View {
     }
 
     // MARK: - Private
-    private func binding(_ keyPath: WritableKeyPath<JettyDelay, Bool>) -> Binding<Bool> {
-        Binding(
-            get: { viewModel.delay[keyPath: keyPath] },
-            set: { isOn in
-                viewModel.update { $0[keyPath: keyPath] = isOn }
-            }
-        )
-    }
-
-    private func seconds(_ keyPath: WritableKeyPath<JettyDelay, Int>) -> Binding<Int> {
+    private func binding<Value>(_ keyPath: WritableKeyPath<JettyDelay, Value>) -> Binding<Value> {
         Binding(
             get: { viewModel.delay[keyPath: keyPath] },
             set: { value in

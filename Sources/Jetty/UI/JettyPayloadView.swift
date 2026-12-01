@@ -47,16 +47,15 @@ struct JettyPayloadView: View {
         .safeAreaInset(edge: .top, spacing: 0) {
             searchBar.jettyBar()
         }
-        .jettyNavigationTitle(kind.title)
+        .jettyNavigationTitle(kind.payloadTitle)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button {
-                    JettyClipboard.copy(viewModel.plainDocument)
-                    toast.show(JettyStrings.Payload.copied(kind.title))
+                    viewModel.copyAction.perform(on: viewModel.record, toast: toast)
                 } label: {
                     Image(systemName: JettyImages.Common.copy)
                 }
-                .accessibilityLabel(JettyStrings.Payload.copy(kind.title))
+                .accessibilityLabel(viewModel.copyAction.title)
             }
         }
     }

@@ -21,11 +21,24 @@ enum JettyJSONHighlight {
         let kind: Kind
     }
 
+    struct Line: Identifiable {
+        let id: Int
+        let text: AttributedString
+        let containsActiveMatch: Bool
+    }
+
+    private static let matchOpacity = 0.45
+
+    static let typingAttributes: [NSAttributedString.Key: Any] = [
+        .font: JettyAppearance.codeUIFont,
+        .foregroundColor: UIColor.label
+    ]
+
     // MARK: - Coloring
 
     static func attributed(_ text: String) -> AttributedString {
         var result = AttributedString(text)
-        result.font = .system(size: 13, design: .monospaced)
+        result.font = JettyAppearance.codeFont
         result.foregroundColor = .primary
         guard looksLikeJSON(text) else { return result }
         for token in tokens(in: text) {
@@ -39,11 +52,7 @@ enum JettyJSONHighlight {
     }
 
     static func nsAttributed(_ text: String, query: String = "", activeMatch: Int = 0) -> NSAttributedString {
-        let font = UIFont.monospacedSystemFont(ofSize: 13, weight: .regular)
-        let result = NSMutableAttributedString(string: text, attributes: [
-            .font: font,
-            .foregroundColor: UIColor.label
-        ])
+        let result = NSMutableAttributedString(string: text, attributes: typingAttributes)
         if looksLikeJSON(text) {
             for token in tokens(in: text) {
                 result.addAttribute(.foregroundColor, value: UIColor(color(token.kind)), range: NSRange(token.range, in: text))
@@ -53,27 +62,18 @@ enum JettyJSONHighlight {
         return result
     }
 
-    struct Line: Identifiable {
-        let id: Int
-        let text: AttributedString
-        let containsActiveMatch: Bool
-    }
-
-    /// Colors matches without splitting a line. The active match stays on its own line so the row can scroll into view.
-
     // MARK: - Lines
 
+    /// Colors matches without splitting a line. The active match stays on its own line so the row can scroll into view.
     static func highlightedLines(_ source: AttributedString, query: String, activeMatch: Int) -> [Line] {
         var colored = source
         let plain = String(source.characters)
-        let ranges = matchRanges(in: plain, query: query)
-        let active = ranges.isEmpty ? nil : min(max(activeMatch, 0), ranges.count - 1)
+        let ranges = JettyTextSearch.ranges(in: plain, query: query)
+        let active = JettyTextSearch.activeIndex(activeMatch, matchCount: ranges.count)
         if let active {
             for (index, range) in ranges.enumerated() {
                 let bounds = bounds(of: range, in: plain, within: colored)
-                colored[bounds].backgroundColor = index == active
-                    ? Color.yellow.opacity(0.45)
-                    : Color.gray.opacity(0.45)
+                colored[bounds].backgroundColor = matchColor(isActive: index == active)
             }
         }
         let matchStart = active.map { plain.distance(from: plain.startIndex, to: ranges[$0].lowerBound) }
@@ -107,7 +107,7 @@ enum JettyJSONHighlight {
     private static func slice(_ text: AttributedString, from start: Int, to end: Int) -> AttributedString {
         guard start < end else {
             var blank = AttributedString(" ")
-            blank.font = .system(size: 13, design: .monospaced)
+            blank.font = JettyAppearance.codeFont
             blank.foregroundColor = .clear
             return blank
         }
@@ -130,39 +130,16 @@ enum JettyJSONHighlight {
 
     static func applyMatchHighlights(_ text: NSMutableAttributedString, query: String, activeMatch: Int) {
         let plain = text.string
-        let ranges = matchRanges(in: plain, query: query)
-        guard !ranges.isEmpty else { return }
-        let active = min(max(activeMatch, 0), ranges.count - 1)
+        let ranges = JettyTextSearch.ranges(in: plain, query: query)
+        guard let active = JettyTextSearch.activeIndex(activeMatch, matchCount: ranges.count) else { return }
         for (index, range) in ranges.enumerated() {
-            let color = index == active
-                ? UIColor.systemYellow.withAlphaComponent(0.45)
-                : UIColor.systemGray.withAlphaComponent(0.45)
+            let color = UIColor(matchColor(isActive: index == active))
             text.addAttribute(.backgroundColor, value: color, range: NSRange(range, in: plain))
         }
     }
 
-    // MARK: - Search
-
-    static func matchRanges(in text: String, query: String) -> [Range<String.Index>] {
-        let needle = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !needle.isEmpty else { return [] }
-        var ranges: [Range<String.Index>] = []
-        var start = text.startIndex
-        while start < text.endIndex,
-              let found = text.range(of: needle, options: [.caseInsensitive, .diacriticInsensitive], range: start..<text.endIndex) {
-            ranges.append(found)
-            start = found.upperBound
-        }
-        return ranges
-    }
-
-    static let typingAttributes: [NSAttributedString.Key: Any] = [
-        .font: UIFont.monospacedSystemFont(ofSize: 13, weight: .regular),
-        .foregroundColor: UIColor.label
-    ]
-
     static func looksLikeJSON(_ text: String) -> Bool {
-        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmed = text.trimmed
         return trimmed.hasPrefix("{") || trimmed.hasPrefix("[")
     }
 
@@ -211,6 +188,10 @@ enum JettyJSONHighlight {
     }
 
     // MARK: - Private
+    private static func matchColor(isActive: Bool) -> Color {
+        (isActive ? Color.yellow : Color.gray).opacity(matchOpacity)
+    }
+
     private static func color(_ kind: Kind) -> Color {
         switch kind {
         case .key: .purple
@@ -270,8 +251,8 @@ enum JettyHeaderHighlight {
         var result = AttributedString()
         let names = headers.keys.sorted()
         guard !names.isEmpty else {
-            result = AttributedString("—")
-            result.font = .system(size: 13, design: .monospaced)
+            result = AttributedString(JettyStrings.Common.placeholder)
+            result.font = JettyAppearance.codeFont
             result.foregroundColor = .secondary
             return result
         }
@@ -287,7 +268,7 @@ enum JettyHeaderHighlight {
                 result += AttributedString("\n")
             }
         }
-        result.font = .system(size: 13, design: .monospaced)
+        result.font = JettyAppearance.codeFont
         return result
     }
 }

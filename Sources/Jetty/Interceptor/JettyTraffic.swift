@@ -26,8 +26,8 @@ struct JettyTrafficPlan {
 
 enum JettyTraffic {
     static func plan(for prepared: URLRequest) -> JettyTrafficPlan {
-        let endpoint = JettyEndpoint.key(method: prepared.httpMethod ?? "GET", url: prepared.url)
-        if JettyGate.shared.isBlocked(endpoint) {
+        let endpoint = JettyEndpoint.key(method: prepared.httpMethod ?? JettyHTTP.defaultMethod, url: prepared.url)
+        guard !JettyGate.shared.isBlocked(endpoint) else {
             return JettyTrafficPlan(
                 endpoint: endpoint,
                 request: prepared,
@@ -38,36 +38,30 @@ enum JettyTraffic {
             )
         }
 
-        var outbound = prepared
-        var requestModified = false
-        if let override = JettyModifiers.shared.requestOverride(for: endpoint), override.enabled {
-            outbound = JettyOverrideApplier.request(override, onto: prepared)
-            requestModified = true
-        }
-
-        let timing = JettyDelays.shared.setting(for: endpoint).flatMap { $0.isActive ? $0 : nil }
-
-        if let override = JettyModifiers.shared.responseOverride(for: endpoint),
-           override.matches(url: prepared.url),
-           let url = prepared.url ?? outbound.url,
-           let mocked = JettyOverrideApplier.response(override, url: url) {
-            return JettyTrafficPlan(
-                endpoint: endpoint,
-                request: outbound,
-                requestModified: requestModified,
-                responseModified: true,
-                timing: timing,
-                step: .mock(mocked.0, mocked.1)
-            )
-        }
-
+        let requestOverride = JettyModifiers.shared.requestOverride(for: endpoint).flatMap { $0.enabled ? $0 : nil }
+        let outbound = requestOverride.map { JettyOverrideApplier.request($0, onto: prepared) } ?? prepared
+        let mock = mockedResponse(for: endpoint, prepared: prepared, outbound: outbound)
         return JettyTrafficPlan(
             endpoint: endpoint,
             request: outbound,
-            requestModified: requestModified,
-            responseModified: false,
-            timing: timing,
-            step: .send(outbound)
+            requestModified: requestOverride != nil,
+            responseModified: mock != nil,
+            timing: JettyDelays.shared.activeSetting(for: endpoint),
+            step: mock.map { .mock($0.0, $0.1) } ?? .send(outbound)
         )
+    }
+
+    // MARK: - Private
+    private static func mockedResponse(
+        for endpoint: String,
+        prepared: URLRequest,
+        outbound: URLRequest
+    ) -> (HTTPURLResponse, Data)? {
+        guard let override = JettyModifiers.shared.responseOverride(for: endpoint),
+              override.matches(url: prepared.url),
+              let url = prepared.url ?? outbound.url else {
+            return nil
+        }
+        return JettyOverrideApplier.response(override, url: url)
     }
 }

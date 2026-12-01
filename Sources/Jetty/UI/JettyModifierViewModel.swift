@@ -21,25 +21,24 @@ final class JettyModifierViewModel: ObservableObject {
 
     @Published var search = JettyTextSearch()
 
-    private var isPersisting = false
     private var dirty = false
     private var saveWork: DispatchWorkItem?
     private let saveDelay: TimeInterval = 0.4
 
-    static let methods = ["GET", "POST", "PUT", "PATCH", "DELETE"]
-    static let statusCodes = ["200", "201", "204", "400", "401", "403", "404", "409", "422", "500", "503"]
+    static let methods = JettyHTTPMethod.allCases.map(\.rawValue)
+    static let statusCodes = [200, 201, 204, 400, 401, 403, 404, 409, 422, 500, 503].map(String.init)
 
     // MARK: - Initialization
     init(route: JettyModifierViewContracts.Route) {
         self.record = route.record
         self.kind = route.kind
         var request = JettyModifiers.shared.requestOverride(for: route.record.endpointKey) ?? .seeded(from: route.record)
-        request.body = JettyText.formattedBody(request.body)
+        request.body = JettyText.prettyJSON(request.body)
         var response = JettyResponseOverride.draft(
             for: route.record,
             stored: JettyModifiers.shared.responseOverride(for: route.record.endpointKey)
         )
-        response.body = JettyText.formattedBody(response.body)
+        response.body = JettyText.prettyJSON(response.body)
         requestDraft = request
         responseDraft = response
     }
@@ -57,21 +56,10 @@ final class JettyModifierViewModel: ObservableObject {
         dirty = false
         switch kind {
         case .request:
-            persistRequest()
+            JettyModifiers.shared.setRequest(requestDraft, for: record.endpointKey)
         case .response:
-            persistResponse()
+            JettyModifiers.shared.setResponse(responseDraft, for: record.endpointKey)
         }
-    }
-
-    private func noteChange() {
-        guard !isPersisting else { return }
-        dirty = true
-        saveWork?.cancel()
-        let work = DispatchWorkItem { [weak self] in
-            self?.flush()
-        }
-        saveWork = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + saveDelay, execute: work)
     }
 
     var requestBlockedByMock: Bool {
@@ -83,19 +71,15 @@ final class JettyModifierViewModel: ObservableObject {
     }
 
     var headers: [JettyHeaderField] {
-        kind == .request ? requestDraft.headers : responseDraft.headers
-    }
-
-    var body: String {
-        kind == .request ? requestDraft.body : responseDraft.body
+        draftHeaders
     }
 
     var matchCount: Int {
-        search.count(in: body)
+        search.count(in: draftBody)
     }
 
     var matchLabel: String {
-        search.label(in: body)
+        search.label(in: draftBody)
     }
 
     var bodyQueryText: Binding<String> {
@@ -117,14 +101,8 @@ final class JettyModifierViewModel: ObservableObject {
 
     var bodyText: Binding<String> {
         Binding(
-            get: { self.body },
-            set: { text in
-                if self.kind == .request {
-                    self.requestDraft.body = text
-                } else {
-                    self.responseDraft.body = text
-                }
-            }
+            get: { self.draftBody },
+            set: { self.draftBody = $0 }
         )
     }
 
@@ -151,7 +129,7 @@ final class JettyModifierViewModel: ObservableObject {
     }
 
     func stepMatch(_ delta: Int) {
-        search.step(delta, in: body)
+        search.step(delta, in: draftBody)
     }
 
     func clearSearch() {
@@ -160,54 +138,58 @@ final class JettyModifierViewModel: ObservableObject {
 
     func resetResponse() {
         var restored = responseDraft.restoringContent(from: record)
-        restored.body = JettyText.formattedBody(restored.body)
+        restored.body = JettyText.prettyJSON(restored.body)
         responseDraft = restored
         search.clear()
     }
 
     func deleteHeaders(at offsets: IndexSet) {
-        if kind == .request {
-            requestDraft.headers.remove(atOffsets: offsets)
-        } else {
-            responseDraft.headers.remove(atOffsets: offsets)
-        }
+        draftHeaders.remove(atOffsets: offsets)
     }
 
     func appendHeader() {
-        let field = JettyHeaderField(id: UUID(), name: "", value: "")
-        if kind == .request {
-            requestDraft.headers.append(field)
-        } else {
-            responseDraft.headers.append(field)
-        }
+        draftHeaders.append(JettyHeaderField(id: UUID(), name: "", value: ""))
     }
 
     // MARK: - Private
-    private func header(_ id: UUID) -> JettyHeaderField? {
-        headers.first { $0.id == id }
-    }
-
-    private func updateHeader(_ id: UUID, change: (inout JettyHeaderField) -> Void) {
-        if kind == .request {
-            guard let index = requestDraft.headers.firstIndex(where: { $0.id == id }) else { return }
-            change(&requestDraft.headers[index])
-        } else {
-            guard let index = responseDraft.headers.firstIndex(where: { $0.id == id }) else { return }
-            change(&responseDraft.headers[index])
+    /// Headers of the side this screen edits.
+    private var draftHeaders: [JettyHeaderField] {
+        get { kind == .request ? requestDraft.headers : responseDraft.headers }
+        set {
+            switch kind {
+            case .request: requestDraft.headers = newValue
+            case .response: responseDraft.headers = newValue
+            }
         }
     }
 
-    private func persistRequest() {
-        guard kind == .request, !isPersisting else { return }
-        isPersisting = true
-        JettyModifiers.shared.setRequest(requestDraft, for: record.endpointKey)
-        isPersisting = false
+    /// Body of the side this screen edits.
+    private var draftBody: String {
+        get { kind == .request ? requestDraft.body : responseDraft.body }
+        set {
+            switch kind {
+            case .request: requestDraft.body = newValue
+            case .response: responseDraft.body = newValue
+            }
+        }
     }
 
-    private func persistResponse() {
-        guard kind == .response, !isPersisting else { return }
-        isPersisting = true
-        JettyModifiers.shared.setResponse(responseDraft, for: record.endpointKey)
-        isPersisting = false
+    private func noteChange() {
+        dirty = true
+        saveWork?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            self?.flush()
+        }
+        saveWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + saveDelay, execute: work)
+    }
+
+    private func header(_ id: UUID) -> JettyHeaderField? {
+        draftHeaders.first { $0.id == id }
+    }
+
+    private func updateHeader(_ id: UUID, change: (inout JettyHeaderField) -> Void) {
+        guard let index = draftHeaders.firstIndex(where: { $0.id == id }) else { return }
+        change(&draftHeaders[index])
     }
 }
