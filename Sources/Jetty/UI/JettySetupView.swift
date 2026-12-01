@@ -19,7 +19,7 @@ struct JettySetupView: View {
                 Toggle(JettyStrings.Setup.shake, isOn: binding(\.shakeEnabled))
                 Toggle(JettyStrings.Setup.tap, isOn: binding(\.tapEnabled))
                 if viewModel.settings.tapEnabled {
-                    Stepper(value: tapCount, in: 2 ... 10) {
+                    Stepper(value: binding(\.tapCount), in: JettyLimits.tapCount) {
                         Text(JettyStrings.Setup.taps(viewModel.settings.tapCount))
                     }
                 }
@@ -35,27 +35,15 @@ struct JettySetupView: View {
         .jettyNavigationTitle(JettyStrings.Setup.title)
     }
 
-    private func binding(_ keyPath: WritableKeyPath<JettyLaunchOptions, Bool>) -> Binding<Bool> {
+    // MARK: - Private
+    private func binding<Value>(_ keyPath: WritableKeyPath<JettyLaunchOptions, Value>) -> Binding<Value> {
         Binding(
             get: { viewModel.settings[keyPath: keyPath] },
-            set: { isOn in
-                commit { $0[keyPath: keyPath] = isOn }
+            set: { value in
+                if let message = viewModel.apply({ $0[keyPath: keyPath] = value }) {
+                    toast.show(message)
+                }
             }
         )
-    }
-
-    private var tapCount: Binding<Int> {
-        Binding(
-            get: { viewModel.settings.tapCount },
-            set: { count in
-                commit { $0.tapCount = count }
-            }
-        )
-    }
-
-    private func commit(_ change: (inout JettyLaunchOptions) -> Void) {
-        if let message = viewModel.apply(change) {
-            toast.show(message)
-        }
     }
 }

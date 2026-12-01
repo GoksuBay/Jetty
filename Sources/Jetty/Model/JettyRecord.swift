@@ -84,40 +84,34 @@ struct JettyRecord: Codable, Equatable, Hashable, Identifiable {
         return display.isEmpty ? url : display
     }
 
-    var statusText: String {
+    var outcome: JettyOutcome {
         if blocked {
-            return "Blocked"
+            return .blocked
         }
-        if urlErrorCode == URLError.Code.cancelled.rawValue {
-            return JettyStrings.Common.cancelled
-        }
-        if urlErrorCode == URLError.Code.timedOut.rawValue {
-            return JettyStrings.Common.timedOut
+        switch urlErrorCode {
+        case URLError.Code.cancelled.rawValue:
+            return .cancelled
+        case URLError.Code.timedOut.rawValue:
+            return .timedOut
+        default:
+            break
         }
         if let statusCode {
-            return String(statusCode)
+            return .status(statusCode)
         }
-        if errorDescription != nil {
-            return JettyStrings.Common.failed
-        }
-        return "—"
+        return errorDescription == nil ? .pending : .failed
+    }
+
+    var statusText: String {
+        outcome.title
     }
 
     var formattedDuration: String {
-        if duration < 1 {
-            return String(format: "%.0f ms", duration * 1000)
-        }
-        return String(format: "%.2f s", duration)
+        JettyStrings.Common.duration(duration)
     }
 
     var modification: JettyModification {
-        if responseModified {
-            return .mock
-        }
-        if requestModified {
-            return .edited
-        }
-        return .none
+        JettyModification(requestEdited: requestModified, responseMocked: responseModified)
     }
 
     enum CodingKeys: String, CodingKey {
@@ -169,10 +163,58 @@ struct JettyRecord: Codable, Equatable, Hashable, Identifiable {
     }
 }
 
+/// How a call ended. The first matching case wins, so a blocked call never shows its error.
+enum JettyOutcome: Equatable {
+    case blocked
+    case cancelled
+    case timedOut
+    case status(Int)
+    case failed
+    /// No status and no error yet, such as a call that is still running.
+    case pending
+
+    var title: String {
+        switch self {
+        case .blocked: JettyStrings.Common.blocked
+        case .cancelled: JettyStrings.Common.cancelled
+        case .timedOut: JettyStrings.Common.timedOut
+        case let .status(code): String(code)
+        case .failed: JettyStrings.Common.failed
+        case .pending: JettyStrings.Common.placeholder
+        }
+    }
+}
+
+/// One side of a call.
+enum JettyExchange: Hashable, CaseIterable {
+    case request
+    case response
+}
+
+/// A mock wins over an edited request when both are on.
 enum JettyModification: Equatable {
     case none
     case edited
     case mock
+
+    // MARK: - Initialization
+    init(requestEdited: Bool, responseMocked: Bool) {
+        if responseMocked {
+            self = .mock
+        } else if requestEdited {
+            self = .edited
+        } else {
+            self = .none
+        }
+    }
+
+    var title: String? {
+        switch self {
+        case .none: nil
+        case .edited: JettyStrings.Common.edited
+        case .mock: JettyStrings.Common.mock
+        }
+    }
 }
 
 extension Array where Element == JettyRecord {

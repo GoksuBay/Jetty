@@ -18,16 +18,12 @@ struct JettyLiveCall: Equatable, Identifiable {
     /// Whole percent when the response advertised a size. `nil` when the total is unknown.
     var percent: Int? {
         guard let expected, expected > 0 else { return nil }
-        let bounded = min(max(received, 0), expected)
-        let ratio = Double(bounded) / Double(expected)
+        let ratio = Double(received.clamped(to: 0 ... expected)) / Double(expected)
         return Int((ratio * 100).rounded(.down))
     }
 
     var statusText: String {
-        if let percent {
-            return JettyStrings.List.sendingPercent(percent)
-        }
-        return JettyStrings.List.sending
+        JettyStrings.List.sending(percent)
     }
 }
 
@@ -78,7 +74,6 @@ final class JettyLive {
         }
     }
 
-    /// Drops the call without posting. The store refresh replaces the row.
     /// Drops the call without posting when a finished record is about to replace it.
     /// Passing `publish` refreshes the list immediately, used when the call is cancelled.
     func end(id: UUID, publish notify: Bool = false) {

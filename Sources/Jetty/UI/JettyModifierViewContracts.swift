@@ -8,20 +8,19 @@
 import Foundation
 
 enum JettyModifierViewContracts {
-    enum Kind: Hashable {
-        case request
-        case response
-
-        var title: String {
-            switch self {
-            case .request: JettyStrings.Modifier.requestTitle
-            case .response: JettyStrings.Modifier.responseTitle
-            }
-        }
-    }
+    typealias Kind = JettyExchange
 
     struct Route: Hashable {
         let record: JettyRecord
         let kind: Kind
+    }
+}
+
+extension JettyExchange {
+    var modifierTitle: String {
+        switch self {
+        case .request: JettyStrings.Modifier.requestTitle
+        case .response: JettyStrings.Modifier.responseTitle
+        }
     }
 }

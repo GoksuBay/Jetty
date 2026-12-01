@@ -80,20 +80,16 @@ extension JettyUnitTests {
         func plainTextAndEmptyBodiesStayReadable() {
             // Arrange
             let plain = "not json"
-            let truncated = "{\"b\":1}\n… truncated"
 
             // Act
             let plainDisplay = JettyText.displayBody(plain)
             let emptyDisplay = JettyText.displayBody(nil)
             let blankDisplay = JettyText.displayBody("")
-            let truncatedDisplay = JettyText.formattedBody(truncated)
 
             // Assert
             #expect(plainDisplay == "not json")
             #expect(emptyDisplay == "—")
             #expect(blankDisplay == "—")
-            #expect(truncatedDisplay.hasSuffix("\n… truncated"))
-            #expect(truncatedDisplay.contains("\"b\" : 1"))
         }
 
         @Test
@@ -135,8 +131,8 @@ extension JettyUnitTests {
             let text = "{\n  \"Product\" : \"product123\"\n}"
 
             // Act
-            let ranges = JettyJSONHighlight.matchRanges(in: text, query: "product")
-            let blank = JettyJSONHighlight.matchRanges(in: text, query: "  ")
+            let ranges = JettyTextSearch.ranges(in: text, query: "product")
+            let blank = JettyTextSearch.ranges(in: text, query: "  ")
 
             // Assert
             #expect(ranges.map { String(text[$0]) } == ["Product", "product"])

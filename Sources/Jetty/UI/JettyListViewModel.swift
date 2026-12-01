@@ -10,17 +10,13 @@ import Foundation
 
 struct JettyListEntry: Identifiable, Equatable {
     let record: JettyRecord
-    let isLive: Bool
-    let percent: Int?
+    /// Set while the call has not finished.
+    let liveStatus: String?
 
     var id: UUID { record.id }
 
     var statusText: String {
-        guard isLive else { return record.statusText }
-        if let percent {
-            return JettyStrings.List.sendingPercent(percent)
-        }
-        return JettyStrings.List.sending
+        liveStatus ?? record.statusText
     }
 }
 
@@ -30,7 +26,7 @@ final class JettyListViewModel: ObservableObject {
 
     func rows(in calls: [JettyRecord], live: [JettyLiveCall]) -> [JettyListEntry] {
         let source = merged(calls: calls, live: live)
-        let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        let text = query.trimmed
         guard !text.isEmpty else { return source }
         return source.filter { entry in
             entry.record.pathText.localizedCaseInsensitiveContains(text)
@@ -45,9 +41,7 @@ final class JettyListViewModel: ObservableObject {
     }
 
     var emptyTitle: String {
-        query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            ? JettyStrings.Common.noRequestsYet
-            : JettyStrings.List.noMatches
+        query.trimmed.isEmpty ? JettyStrings.Common.noRequestsYet : JettyStrings.List.noMatches
     }
 
     // MARK: - Private
@@ -55,15 +49,14 @@ final class JettyListViewModel: ObservableObject {
         let storedIDs = Set(calls.map(\.id))
         let liveEntries = live
             .filter { !storedIDs.contains($0.id) }
-            .map { JettyListEntry(record: $0.record, isLive: true, percent: $0.percent) }
+            .map { JettyListEntry(record: $0.record, liveStatus: $0.statusText) }
+        let entries = liveEntries + calls.map { JettyListEntry(record: $0, liveStatus: nil) }
         switch mode {
         case .filtered:
             var seen: Set<String> = []
-            let finished = calls.map { JettyListEntry(record: $0, isLive: false, percent: nil) }
-            return (liveEntries + finished).filter { seen.insert($0.record.endpointKey).inserted }
+            return entries.filter { seen.insert($0.record.endpointKey).inserted }
         case .all:
-            let finished = calls.map { JettyListEntry(record: $0, isLive: false, percent: nil) }
-            return liveEntries + finished
+            return entries
         }
     }
 }

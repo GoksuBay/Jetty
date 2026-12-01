@@ -122,9 +122,9 @@ extension JettyUnitTests {
             )
 
             // Act
-            let editedDocument = edited.requestDocument
-            let blockedDocument = blocked.responseDocument
-            let mockedDocument = mocked.responseDocument
+            let editedDocument = edited.document(for: .request)
+            let blockedDocument = blocked.document(for: .response)
+            let mockedDocument = mocked.document(for: .response)
 
             // Assert
             #expect(editedDocument.contains("Edited request"))

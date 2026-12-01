@@ -168,7 +168,7 @@ extension JettyUnitTests {
         @Test
         func oneSliceHoldsAnExactChunk() {
             // Arrange
-            let data = Data(repeating: 2, count: JettyBodySlice.size)
+            let data = Data(repeating: 2, count: JettyLimits.chunkSize)
 
             // Act
             let pieces = JettyBodySlice.pieces(of: data)
@@ -375,7 +375,7 @@ extension JettyUnitTests {
 
             // Assert
             #expect(rows.map(\.statusText) == ["Cancelled"])
-            #expect(rows.map(\.isLive) == [false])
+            #expect(rows.map(\.liveStatus) == [nil])
         }
     }
 }

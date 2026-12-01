@@ -7,27 +7,6 @@
 
 import Foundation
 
-extension JettyModification {
-    var title: String? {
-        switch self {
-        case .none:
-            return nil
-        case .edited:
-            return JettyStrings.Common.edited
-        case .mock:
-            return JettyStrings.Common.mock
-        }
-    }
-}
-
-extension JettyModifierState {
-    var responseDetail: String {
-        guard responseDelivers else { return JettyStrings.Common.off }
-        guard !scopedValues.isEmpty else { return JettyStrings.Common.on }
-        return JettyStrings.Common.onScoped(scopedValues.joined(separator: ", "))
-    }
-}
-
 enum JettyStrings {
 
     // MARK: - Common
@@ -52,21 +31,23 @@ enum JettyStrings {
         static let urlCopied = "URL copied"
         static let seeRequest = "See Request"
         static let seeResponse = "See Response"
-        static let copyRequest = "Copy Request"
-        static let requestCopied = "Request copied"
-        static let copyResponse = "Copy Response"
-        static let responseCopied = "Response copied"
         static let share = "Share"
+        static let blocked = "Blocked"
         static let failed = "Failed"
         static let cancelled = "Cancelled"
         static let timedOut = "Timeout"
+        static let placeholder = "—"
+        static let separator = "  ·  "
+        static let shortSeparator = " · "
 
-        static func prefixed(_ label: String) -> String {
-            "  ·  \(label)"
+        static func onScoped(_ values: [String]) -> String {
+            on + shortSeparator + values.joined(separator: ", ")
         }
 
-        static func onScoped(_ values: String) -> String {
-            "On · \(values)"
+        static func duration(_ seconds: TimeInterval) -> String {
+            seconds < 1
+                ? String(format: "%.0f ms", seconds * 1000)
+                : String(format: "%.2f s", seconds)
         }
     }
 
@@ -82,10 +63,9 @@ enum JettyStrings {
         static let filtered = "Filtered"
         static let all = "All"
         static let noMatches = "No matching requests"
-        static let sending = "Sending"
 
-        static func sendingPercent(_ percent: Int) -> String {
-            "Sending \(percent)%"
+        static func sending(_ percent: Int?) -> String {
+            percent.map { "Sending \($0)%" } ?? "Sending"
         }
 
         static func endpoints(_ count: Int) -> String {
@@ -158,6 +138,23 @@ enum JettyStrings {
         static let request = "Request"
         static let response = "Response"
         static let find = "Find"
+        static let headers = "Headers"
+        static let body = "Body"
+        static let editedRequest = "Edited request"
+        static let notSent = "The request was not sent."
+        static let mocked = "Mocked response. The request was not sent."
+
+        static func duration(_ text: String) -> String {
+            "Duration: \(text)"
+        }
+
+        static func error(_ text: String) -> String {
+            "Error: \(text)"
+        }
+
+        static func binary(_ byteCount: Int) -> String {
+            "<binary \(byteCount) bytes>"
+        }
 
         static func copied(_ title: String) -> String {
             "\(title) copied"
@@ -194,7 +191,6 @@ enum JettyStrings {
         static let timeoutNote = "The call fails as a timeout when this time runs out, including a call that is already running."
         static let slowDown = "Slow down"
         static let slowNote = "The response is handed to the app more slowly. Changing it affects a call that is still running. 80% slower is the strongest."
-        static let off = "Off"
         static let blocked = "This endpoint is blocked. Allow it before a delay can run."
 
         static func seconds(_ count: Int) -> String {
@@ -211,6 +207,10 @@ enum JettyStrings {
 
         static func slower(_ percent: Int) -> String {
             "\(percent)% slower"
+        }
+
+        static func percent(_ value: Int) -> String {
+            "\(value)%"
         }
     }
 }

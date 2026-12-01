@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-<img src="https://img.shields.io/badge/version-0.0.1-blue.svg"/>
+<img src="https://img.shields.io/github/v/tag/GoksuBay/Jetty?label=version&color=blue"/>
 <img src="https://img.shields.io/badge/Platforms-iOS%2016.0+-blue.svg"/>
 <img src="https://img.shields.io/badge/Swift-5.9-F05138.svg?logo=swift&logoColor=white"/>
 <img src="https://img.shields.io/badge/SPM-compatible-4BC51D.svg"/>
@@ -20,6 +20,7 @@ Jetty inspects `URLSession` traffic from inside an iOS app. It records each call
 - [🛠 Installation & Setup](#installation--setup)
 - [⚙️ Configuration](#configuration)
 - [⚠️ Limitations](#limitations)
+- [⭐ Support the Project](#support-the-project)
 - [📄 License](#license)
 
 ## Requirements
@@ -228,6 +229,12 @@ xcodebuild \
 - Background `URLSession` configurations are not captured.
 - The forwarded session does not reproduce a custom cookie store or every setting of the original configuration.
 - Jetty must be started before the first session is created.
+
+## ⭐ Support the Project
+
+You can support Jetty by starring the repository.
+
+[![GitHub stars](https://img.shields.io/github/stars/GoksuBay/Jetty.svg?style=social&label=Star)](https://github.com/GoksuBay/Jetty)
 
 ## License
 

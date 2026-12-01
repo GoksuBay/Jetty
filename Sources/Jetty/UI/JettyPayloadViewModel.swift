@@ -19,12 +19,12 @@ final class JettyPayloadViewModel: ObservableObject {
         self.kind = kind
     }
 
-    var plainDocument: String {
-        content.plain
+    var copyAction: JettyCopyAction {
+        .document(kind)
     }
 
     private var content: JettyPayloadContent {
-        kind.content(for: record)
+        record.content(for: kind)
     }
 
     var lines: [JettyJSONHighlight.Line] {
@@ -63,15 +63,16 @@ final class JettyPayloadViewModel: ObservableObject {
     }
 
     private var attributedDocument: AttributedString {
-        var text = AttributedString(content.preface)
-        text.font = .system(size: 13, design: .monospaced)
-        text.foregroundColor = .primary
-        text += JettyHeaderHighlight.attributed(content.headers)
-        var bodyLabel = AttributedString("\n\nBody\n")
-        bodyLabel.font = .system(size: 13, design: .monospaced)
-        bodyLabel.foregroundColor = .primary
-        text += bodyLabel
-        text += JettyJSONHighlight.attributed(content.body)
-        return text
+        Self.plainCode(content.preface)
+            + JettyHeaderHighlight.attributed(content.headers)
+            + Self.plainCode(JettyPayloadContent.bodyHeading)
+            + JettyJSONHighlight.attributed(content.body)
+    }
+
+    private static func plainCode(_ text: String) -> AttributedString {
+        var result = AttributedString(text)
+        result.font = JettyAppearance.codeFont
+        result.foregroundColor = .primary
+        return result
     }
 }

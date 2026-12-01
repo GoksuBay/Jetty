@@ -203,7 +203,7 @@ struct JettyListView: View {
                         JettyRecordMeta(
                             record: record,
                             mark: mark(for: record),
-                            liveStatus: entry.isLive ? entry.statusText : nil
+                            liveStatus: entry.liveStatus
                         )
                     }
                     Spacer(minLength: 0)
@@ -219,38 +219,29 @@ struct JettyListView: View {
             } label: {
                 Label(JettyStrings.History.title, systemImage: JettyImages.Common.history)
             }
-            Button {
-                JettyClipboard.copy(JettyCurl.command(for: record))
-                toast.show(JettyStrings.Common.curlCopied)
-            } label: {
-                Label(JettyStrings.Common.copyCurl, systemImage: JettyImages.Common.copyCurl)
+            ForEach([JettyCopyAction.curl, .url], id: \.self) { action in
+                Button {
+                    action.perform(on: record, toast: toast)
+                } label: {
+                    Label(action.title, systemImage: action.symbol)
+                }
             }
-            Button {
-                JettyClipboard.copy(record.url)
-                toast.show(JettyStrings.Common.urlCopied)
-            } label: {
-                Label(JettyStrings.Common.copyURL, systemImage: JettyImages.Common.copyURL)
-            }
-            Button {
-                path.append(JettyPayloadViewContracts.Route(record: record, kind: .request))
-            } label: {
-                Label(JettyStrings.Common.seeRequest, systemImage: JettyImages.Common.seeRequest)
-            }
-            Button {
-                path.append(JettyPayloadViewContracts.Route(record: record, kind: .response))
-            } label: {
-                Label(JettyStrings.Common.seeResponse, systemImage: JettyImages.Common.seeResponse)
+            ForEach(JettyExchange.allCases, id: \.self) { exchange in
+                Button {
+                    path.append(JettyPayloadViewContracts.Route(record: record, kind: exchange))
+                } label: {
+                    Label(exchange.seeTitle, systemImage: exchange.seeSymbol)
+                }
             }
         }
     }
 
     // MARK: - Private
 
-    private func mark(for record: JettyRecord) -> String {
-        let modification = viewModel.mode == .all
+    private func mark(for record: JettyRecord) -> JettyModification {
+        viewModel.mode == .all
             ? record.modification
             : model.modifierState(for: record.endpointKey).mark
-        return modification.title.map(JettyStrings.Common.prefixed) ?? ""
     }
 
     private func methodBadge(_ method: String) -> some View {

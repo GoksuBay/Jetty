@@ -65,9 +65,8 @@ private struct JettyJSONEditorBox: UIViewRepresentable {
             context.coordinator.reportHeight(of: view)
         }
         view.backgroundColor = .clear
-        view.font = .monospacedSystemFont(ofSize: 13, weight: .regular)
+        view.font = JettyAppearance.codeUIFont
         view.textColor = .label
-        view.typingAttributes = JettyJSONHighlight.typingAttributes
         view.autocorrectionType = .no
         view.autocapitalizationType = .none
         view.smartQuotesType = .no
@@ -85,7 +84,7 @@ private struct JettyJSONEditorBox: UIViewRepresentable {
         view.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         view.setContentCompressionResistancePriority(.required, for: .vertical)
         view.setContentHuggingPriority(.defaultLow, for: .vertical)
-        view.attributedText = JettyJSONHighlight.nsAttributed(text, query: query, activeMatch: matchIndex)
+        view.showJSON(text, query: query, activeMatch: matchIndex)
         return view
     }
 
@@ -95,8 +94,7 @@ private struct JettyJSONEditorBox: UIViewRepresentable {
         if !context.coordinator.updating, uiView.text != text || focusChanged {
             context.coordinator.updating = true
             let selected = uiView.selectedRange
-            uiView.attributedText = JettyJSONHighlight.nsAttributed(text, query: query, activeMatch: matchIndex)
-            uiView.typingAttributes = JettyJSONHighlight.typingAttributes
+            uiView.showJSON(text, query: query, activeMatch: matchIndex)
             if focusChanged {
                 context.coordinator.lastQuery = query
                 context.coordinator.lastMatch = matchIndex
@@ -130,8 +128,7 @@ private struct JettyJSONEditorBox: UIViewRepresentable {
             let selected = textView.selectedRange
             let plain = textView.text ?? ""
             parent.text = plain
-            textView.attributedText = JettyJSONHighlight.nsAttributed(plain, query: parent.query, activeMatch: parent.matchIndex)
-            textView.typingAttributes = JettyJSONHighlight.typingAttributes
+            textView.showJSON(plain, query: parent.query, activeMatch: parent.matchIndex)
             if selected.location <= plain.utf16.count {
                 textView.selectedRange = selected
             }
@@ -147,12 +144,11 @@ private struct JettyJSONEditorBox: UIViewRepresentable {
 
         func textViewDidEndEditing(_ textView: UITextView) {
             let plain = textView.text ?? ""
-            let formatted = JettyText.formattedBody(plain)
+            let formatted = JettyText.prettyJSON(plain)
             if formatted != plain {
                 updating = true
                 parent.text = formatted
-                textView.attributedText = JettyJSONHighlight.nsAttributed(formatted, query: parent.query, activeMatch: parent.matchIndex)
-                textView.typingAttributes = JettyJSONHighlight.typingAttributes
+                textView.showJSON(formatted, query: parent.query, activeMatch: parent.matchIndex)
                 updating = false
                 reportHeight(of: textView)
             }
@@ -161,14 +157,13 @@ private struct JettyJSONEditorBox: UIViewRepresentable {
 
         func focusMatch(in textView: UITextView) {
             let plain = textView.text ?? ""
-            let ranges = JettyJSONHighlight.matchRanges(in: plain, query: parent.query)
-            guard !ranges.isEmpty else {
+            let ranges = JettyTextSearch.ranges(in: plain, query: parent.query)
+            guard let index = JettyTextSearch.activeIndex(parent.matchIndex, matchCount: ranges.count) else {
                 let length = (plain as NSString).length
                 let location = min(textView.selectedRange.location, length)
                 textView.selectedRange = NSRange(location: location, length: 0)
                 return
             }
-            let index = min(max(parent.matchIndex, 0), ranges.count - 1)
             let scroller = enclosingScroller(from: textView)
             let start = scroller?.contentOffset ?? .zero
             textView.selectedRange = NSRange(ranges[index], in: plain)
@@ -253,8 +248,7 @@ private final class JettySizingTextView: UITextView {
         if let text, text.length > 0 {
             storage.setAttributedString(text)
         } else {
-            let font = UIFont.monospacedSystemFont(ofSize: 13, weight: .regular)
-            storage.setAttributedString(NSAttributedString(string: " ", attributes: [.font: font]))
+            storage.setAttributedString(NSAttributedString(string: " ", attributes: [.font: JettyAppearance.codeUIFont]))
         }
         let containerWidth = max(width - inset.left - inset.right, 1)
         let container = NSTextContainer(size: CGSize(width: containerWidth, height: .greatestFiniteMagnitude))
@@ -273,5 +267,12 @@ private final class JettySizingTextView: UITextView {
             contentInset = .zero
         }
         onLayout?()
+    }
+}
+
+private extension UITextView {
+    func showJSON(_ text: String, query: String, activeMatch: Int) {
+        attributedText = JettyJSONHighlight.nsAttributed(text, query: query, activeMatch: activeMatch)
+        typingAttributes = JettyJSONHighlight.typingAttributes
     }
 }

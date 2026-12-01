@@ -12,57 +12,38 @@ import Foundation
 final class JettyDelays {
     static let shared = JettyDelays()
 
-    private let defaults: UserDefaults
-    private let key = "jetty.delays"
-    private let lock = JettyLock()
-    let changes = JettySignal()
+    let changes: JettySignal
+    private let store: JettyEndpointStore<JettyDelay>
 
     // MARK: - Initialization
     init(defaults: UserDefaults = .standard) {
-        self.defaults = defaults
+        let changes = JettySignal()
+        self.changes = changes
+        store = JettyEndpointStore(defaults: defaults, key: .delays, changes: changes)
     }
 
     func all() -> [String: JettyDelay] {
-        lock.withLock { load() }
+        store.all()
     }
 
     func setting(for endpoint: String) -> JettyDelay? {
-        lock.withLock { load()[endpoint] }
+        store.value(for: endpoint)
+    }
+
+    /// The saved setting when it changes anything. `nil` otherwise.
+    func activeSetting(for endpoint: String) -> JettyDelay? {
+        setting(for: endpoint).flatMap { $0.isActive ? $0 : nil }
     }
 
     func set(_ delay: JettyDelay, for endpoint: String) {
-        update { stored in
-            stored[endpoint] = delay
-        }
-    }
-
-    func clear() {
-        lock.withLock {
-            defaults.removeObject(forKey: key)
-        }
-        changes.send()
+        store.set(delay, for: endpoint)
     }
 
     func remove(_ endpoint: String) {
-        update { stored in
-            stored[endpoint] = nil
-        }
+        store.set(nil, for: endpoint)
     }
 
-    // MARK: - Private
-    private func update(_ change: (inout [String: JettyDelay]) -> Void) {
-        lock.withLock {
-            var stored = load()
-            change(&stored)
-            if let data = JettyJSONCoding.data(from: stored) {
-                defaults.set(data, forKey: key)
-            }
-        }
-        changes.send()
-    }
-
-    private func load() -> [String: JettyDelay] {
-        guard let data = defaults.data(forKey: key) else { return [:] }
-        return JettyJSONCoding.value([String: JettyDelay].self, from: data) ?? [:]
+    func clear() {
+        store.clear()
     }
 }

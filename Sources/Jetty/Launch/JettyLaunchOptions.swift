@@ -38,7 +38,7 @@ public struct JettyLaunchOptions: Codable, Equatable {
     }
 
     mutating func clamp() {
-        tapCount = min(10, max(2, tapCount))
+        tapCount = tapCount.clamped(to: JettyLimits.tapCount)
     }
 
     mutating func normalize() {
@@ -52,22 +52,18 @@ public struct JettyLaunchOptions: Codable, Equatable {
 final class JettyLaunchStore {
     static let shared = JettyLaunchStore()
 
-    private let defaults: UserDefaults
-    private let key = "jetty.launch"
+    private let storage: JettyDefaultsValue<JettyLaunchOptions>
     private let lock = JettyLock()
     let changes = JettySignal()
 
     // MARK: - Initialization
     init(defaults: UserDefaults = .standard) {
-        self.defaults = defaults
+        storage = JettyDefaultsValue(defaults: defaults, key: .launch)
     }
 
     var options: JettyLaunchOptions {
         lock.withLock {
-            guard let data = defaults.data(forKey: key),
-                  var decoded = JettyJSONCoding.value(JettyLaunchOptions.self, from: data) else {
-                return .default
-            }
+            guard var decoded = storage.load() else { return .default }
             decoded.normalize()
             return decoded
         }
@@ -87,10 +83,9 @@ final class JettyLaunchStore {
         var options = options
         options.normalize()
         let shouldWrite = lock.withLock { () -> Bool in
-            let hasSaved = defaults.data(forKey: key) != nil
-            let shouldWrite = replacing || !hasSaved
-            if shouldWrite, let data = JettyJSONCoding.data(from: options) {
-                defaults.set(data, forKey: key)
+            let shouldWrite = replacing || !storage.exists
+            if shouldWrite {
+                storage.save(options)
             }
             return shouldWrite
         }

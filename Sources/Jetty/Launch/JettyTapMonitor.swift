@@ -10,22 +10,25 @@ import UIKit
 final class JettyTapMonitor: NSObject, UIGestureRecognizerDelegate {
     static let shared = JettyTapMonitor()
 
-    private var count = 3
-
     func apply(enabled: Bool, count: Int) {
         DispatchQueue.main.async {
-            self.count = min(10, max(2, count))
             self.removeRecognizers()
             guard enabled, JettyRuntime.shared.isRunning else { return }
-            for window in self.appWindows() {
+            for window in self.windows() where !(window is JettyPassThroughWindow) {
                 let tap = JettyTapRecognizer(target: self, action: #selector(self.tapped))
-                tap.numberOfTapsRequired = self.count
+                tap.numberOfTapsRequired = count.clamped(to: JettyLimits.tapCount)
                 tap.cancelsTouchesInView = false
                 tap.delaysTouchesBegan = false
                 tap.delaysTouchesEnded = false
                 tap.delegate = self
                 window.addGestureRecognizer(tap)
             }
+        }
+    }
+
+    func disable() {
+        DispatchQueue.main.async {
+            self.removeRecognizers()
         }
     }
 
@@ -51,25 +54,15 @@ final class JettyTapMonitor: NSObject, UIGestureRecognizerDelegate {
     }
 
     private func removeRecognizers() {
-        for window in appWindows() + overlayWindows() {
+        for window in windows() {
             for recognizer in window.gestureRecognizers ?? [] where recognizer is JettyTapRecognizer {
                 window.removeGestureRecognizer(recognizer)
             }
         }
     }
 
-    private func appWindows() -> [UIWindow] {
-        windows().filter { !($0 is JettyPassThroughWindow) }
-    }
-
-    private func overlayWindows() -> [UIWindow] {
-        windows().filter { $0 is JettyPassThroughWindow }
-    }
-
     private func windows() -> [UIWindow] {
-        UIApplication.shared.connectedScenes
-            .compactMap { $0 as? UIWindowScene }
-            .flatMap(\.windows)
+        UIApplication.shared.windowScenes.flatMap(\.windows)
     }
 }
 

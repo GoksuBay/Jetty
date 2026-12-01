@@ -47,8 +47,8 @@ final class JettyPassThroughWindow: UIWindow {
 }
 
 private enum JettyIndicatorPosition {
-    private static let xKey = "jetty.indicator.x"
-    private static let yKey = "jetty.indicator.y"
+    private static let xKey = JettyDefaultsKey.indicatorX.rawValue
+    private static let yKey = JettyDefaultsKey.indicatorY.rawValue
 
     static func save(x: CGFloat, y: CGFloat) {
         UserDefaults.standard.set(Double(x), forKey: xKey)
@@ -62,6 +62,16 @@ private enum JettyIndicatorPosition {
         }
         return CGPoint(x: defaults.double(forKey: xKey), y: defaults.double(forKey: yKey))
     }
+}
+
+private enum JettyIndicatorMetrics {
+    static let size: CGFloat = 44
+    /// Space kept between the control and the safe area.
+    static let margin: CGFloat = 8
+    static let initialTrailing: CGFloat = 12
+    /// First position, as a fraction of the usable height.
+    static let initialHeightRatio: CGFloat = 0.35
+    static let snapDuration: TimeInterval = 0.22
 }
 
 private final class JettyIndicatorViewController: UIViewController {
@@ -88,9 +98,10 @@ private final class JettyIndicatorViewController: UIViewController {
                 leadingConstraint?.constant = saved.x
                 topConstraint?.constant = saved.y
             } else {
-                leadingConstraint?.constant = view.bounds.width - view.safeAreaInsets.right - iconButton.bounds.width - 12
+                leadingConstraint?.constant = view.bounds.width - view.safeAreaInsets.right
+                    - iconButton.bounds.width - JettyIndicatorMetrics.initialTrailing
                 let usableHeight = view.bounds.height - view.safeAreaInsets.top - view.safeAreaInsets.bottom
-                topConstraint?.constant = view.safeAreaInsets.top + usableHeight * 0.35
+                topConstraint?.constant = view.safeAreaInsets.top + usableHeight * JettyIndicatorMetrics.initialHeightRatio
             }
         }
         clampPosition()
@@ -125,8 +136,8 @@ private final class JettyIndicatorViewController: UIViewController {
         NSLayoutConstraint.activate([
             leading,
             top,
-            iconButton.widthAnchor.constraint(equalToConstant: 44),
-            iconButton.heightAnchor.constraint(equalToConstant: 44)
+            iconButton.widthAnchor.constraint(equalToConstant: JettyIndicatorMetrics.size),
+            iconButton.heightAnchor.constraint(equalToConstant: JettyIndicatorMetrics.size)
         ])
     }
 
@@ -134,33 +145,42 @@ private final class JettyIndicatorViewController: UIViewController {
         guard let leadingConstraint, let topConstraint else { return }
         let size = iconButton.bounds.size
         guard size.width > 0, size.height > 0 else { return }
-        let insets = view.safeAreaInsets
-        let minX = insets.left + 8
-        let minY = insets.top + 8
-        let maxX = max(minX, view.bounds.width - insets.right - size.width - 8)
-        let maxY = max(minY, view.bounds.height - insets.bottom - size.height - 8)
-        leadingConstraint.constant = min(max(leadingConstraint.constant, minX), maxX)
-        topConstraint.constant = min(max(topConstraint.constant, minY), maxY)
+        leadingConstraint.constant = leadingConstraint.constant.clamped(to: horizontalRange(for: size.width))
+        topConstraint.constant = topConstraint.constant.clamped(to: verticalRange(for: size.height))
     }
 
     /// Horizontal rest position is the nearer side. The vertical position stays where it was released.
-
     private func snapToNearestSide(animated: Bool) {
         guard let leadingConstraint, let topConstraint else { return }
         let width = iconButton.bounds.width
         guard width > 0 else { return }
-        let insets = view.safeAreaInsets
-        let minX = insets.left + 8
-        let maxX = max(minX, view.bounds.width - insets.right - width - 8)
+        let range = horizontalRange(for: width)
         let centerX = leadingConstraint.constant + width / 2
-        leadingConstraint.constant = centerX < view.bounds.midX ? minX : maxX
+        leadingConstraint.constant = centerX < view.bounds.midX ? range.lowerBound : range.upperBound
         let apply = { self.view.layoutIfNeeded() }
         if animated {
-            UIView.animate(withDuration: 0.22, delay: 0, options: [.curveEaseOut, .allowUserInteraction], animations: apply)
+            UIView.animate(
+                withDuration: JettyIndicatorMetrics.snapDuration,
+                delay: 0,
+                options: [.curveEaseOut, .allowUserInteraction],
+                animations: apply
+            )
         } else {
             apply()
         }
         JettyIndicatorPosition.save(x: leadingConstraint.constant, y: topConstraint.constant)
+    }
+
+    private func horizontalRange(for width: CGFloat) -> ClosedRange<CGFloat> {
+        let margin = JettyIndicatorMetrics.margin
+        let minX = view.safeAreaInsets.left + margin
+        return minX ... max(minX, view.bounds.width - view.safeAreaInsets.right - width - margin)
+    }
+
+    private func verticalRange(for height: CGFloat) -> ClosedRange<CGFloat> {
+        let margin = JettyIndicatorMetrics.margin
+        let minY = view.safeAreaInsets.top + margin
+        return minY ... max(minY, view.bounds.height - view.safeAreaInsets.bottom - height - margin)
     }
 
     @objc private func openList() {

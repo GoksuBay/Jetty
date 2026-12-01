@@ -12,71 +12,44 @@ import Foundation
 final class JettyModifiers {
     static let shared = JettyModifiers()
 
-    private let defaults: UserDefaults
-    private let requestKey = "jetty.requestOverrides"
-    private let responseKey = "jetty.responseOverrides"
-    private let lock = JettyLock()
-    let changes = JettySignal()
+    let changes: JettySignal
+    private let requestStore: JettyEndpointStore<JettyRequestOverride>
+    private let responseStore: JettyEndpointStore<JettyResponseOverride>
 
     // MARK: - Initialization
     init(defaults: UserDefaults = .standard) {
-        self.defaults = defaults
+        let changes = JettySignal()
+        self.changes = changes
+        requestStore = JettyEndpointStore(defaults: defaults, key: .requestOverrides, changes: changes)
+        responseStore = JettyEndpointStore(defaults: defaults, key: .responseOverrides, changes: changes)
     }
 
     func requests() -> [String: JettyRequestOverride] {
-        lock.withLock { load(JettyRequestOverride.self, key: requestKey) }
+        requestStore.all()
     }
 
     func responses() -> [String: JettyResponseOverride] {
-        lock.withLock { load(JettyResponseOverride.self, key: responseKey) }
+        responseStore.all()
     }
 
     func requestOverride(for endpoint: String) -> JettyRequestOverride? {
-        lock.withLock { load(JettyRequestOverride.self, key: requestKey)[endpoint] }
+        requestStore.value(for: endpoint)
     }
 
     func responseOverride(for endpoint: String) -> JettyResponseOverride? {
-        lock.withLock { load(JettyResponseOverride.self, key: responseKey)[endpoint] }
+        responseStore.value(for: endpoint)
     }
 
     func setRequest(_ override: JettyRequestOverride, for endpoint: String) {
-        update(JettyRequestOverride.self, key: requestKey) { stored in
-            stored[endpoint] = override
-        }
+        requestStore.set(override, for: endpoint)
     }
 
     func setResponse(_ override: JettyResponseOverride, for endpoint: String) {
-        update(JettyResponseOverride.self, key: responseKey) { stored in
-            stored[endpoint] = override
-        }
+        responseStore.set(override, for: endpoint)
     }
 
     func clear() {
-        lock.withLock {
-            defaults.removeObject(forKey: requestKey)
-            defaults.removeObject(forKey: responseKey)
-        }
-        changes.send()
-    }
-
-    // MARK: - Private
-    private func update<Value: Codable>(
-        _: Value.Type,
-        key: String,
-        change: (inout [String: Value]) -> Void
-    ) {
-        lock.withLock {
-            var stored = load(Value.self, key: key)
-            change(&stored)
-            if let data = JettyJSONCoding.data(from: stored) {
-                defaults.set(data, forKey: key)
-            }
-        }
-        changes.send()
-    }
-
-    private func load<Value: Codable>(_: Value.Type, key: String) -> [String: Value] {
-        guard let data = defaults.data(forKey: key) else { return [:] }
-        return JettyJSONCoding.value([String: Value].self, from: data) ?? [:]
+        requestStore.clear()
+        responseStore.clear()
     }
 }

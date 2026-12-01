@@ -8,7 +8,7 @@
 import Foundation
 
 /// Turns a concrete URL into one blockable endpoint.
-/// Path templates such as `loadsheet/signed/{flightId}` collapse every flight id into a single row.
+/// Path templates such as `products/{productId}/reviews` collapse every product id into a single row.
 /// Query values are dropped, so only the parameter names remain.
 
 enum JettyEndpoint {
@@ -43,8 +43,7 @@ enum JettyEndpoint {
         let rendered = JettyRoutes.shared.render(segments)
         if rendered.count == segments.count {
             for (raw, shown) in zip(segments, rendered) {
-                guard shown.hasPrefix("{"), shown.hasSuffix("}"), shown.count > 2 else { continue }
-                let name = String(shown.dropFirst().dropLast())
+                guard let name = shown.placeholderName else { continue }
                 rules.append(JettyParameterRule(id: UUID(), name: name, value: raw))
             }
         }
@@ -129,7 +128,7 @@ final class JettyRoutes {
         return segments.map(normalize)
     }
 
-    /// `flight123` becomes `{flightNumber}` when no route named that segment.
+    /// `order123` becomes `{orderNumber}` when no route named that segment.
     static func normalize(_ segment: String) -> String {
         if segment.hasPrefix("{"), segment.hasSuffix("}") {
             return segment
@@ -157,11 +156,7 @@ final class JettyRoutes {
             let parts = template.split(separator: "/").map(String.init).filter { !$0.isEmpty }
             guard !parts.isEmpty else { return nil }
             segments = parts.map { part in
-                if part.hasPrefix("{"), part.hasSuffix("}"), part.count > 2 {
-                    let name = String(part.dropFirst().dropLast())
-                    return .parameter(name)
-                }
-                return .literal(part)
+                part.placeholderName.map(Piece.parameter) ?? .literal(part)
             }
             literalCount = segments.reduce(into: 0) { count, piece in
                 if case .literal = piece { count += 1 }
@@ -176,7 +171,7 @@ final class JettyGate {
     static let shared = JettyGate()
 
     private let defaults: UserDefaults
-    private let key = "jetty.blockedEndpoints"
+    private let key = JettyDefaultsKey.blockedEndpoints.rawValue
     private let lock = JettyLock()
     let changes = JettySignal()
 

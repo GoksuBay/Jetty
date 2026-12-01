@@ -8,31 +8,34 @@
 import Foundation
 
 enum JettyPayloadViewContracts {
-    enum Kind: Hashable {
-        case request
-        case response
-
-        var title: String {
-            switch self {
-            case .request: JettyStrings.Payload.request
-            case .response: JettyStrings.Payload.response
-            }
-        }
-
-        func content(for record: JettyRecord) -> JettyPayloadContent {
-            switch self {
-            case .request: record.requestContent
-            case .response: record.responseContent
-            }
-        }
-
-        func document(for record: JettyRecord) -> String {
-            content(for: record).plain
-        }
-    }
+    typealias Kind = JettyExchange
 
     struct Route: Hashable {
         let record: JettyRecord
         let kind: Kind
+    }
+}
+
+extension JettyExchange {
+    var payloadTitle: String {
+        switch self {
+        case .request: JettyStrings.Payload.request
+        case .response: JettyStrings.Payload.response
+        }
+    }
+
+    /// Title of the action that opens this side of a call.
+    var seeTitle: String {
+        switch self {
+        case .request: JettyStrings.Common.seeRequest
+        case .response: JettyStrings.Common.seeResponse
+        }
+    }
+
+    var seeSymbol: String {
+        switch self {
+        case .request: JettyImages.Common.seeRequest
+        case .response: JettyImages.Common.seeResponse
+        }
     }
 }

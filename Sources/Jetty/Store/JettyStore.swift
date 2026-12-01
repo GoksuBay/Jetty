@@ -13,8 +13,7 @@ import Foundation
 final class JettyStore {
     static let shared = JettyStore()
 
-    private let defaults: UserDefaults
-    private let key = "jetty.records"
+    private let storage: JettyDefaultsValue<[JettyRecord]>
     private let limit: Int
     private let historyLimit: Int
     private let lock = JettyLock()
@@ -26,13 +25,12 @@ final class JettyStore {
         limit: Int = JettyLimits.maxRecords,
         historyLimit: Int = JettyLimits.maxHistoryPerEndpoint
     ) {
-        self.defaults = defaults
+        storage = JettyDefaultsValue(defaults: defaults, key: .records)
         self.limit = limit
         self.historyLimit = historyLimit
     }
 
     /// One row per endpoint, newest call first.
-
     func records() -> [JettyRecord] {
         lock.withLock { load().uniqueByEndpoint() }
     }
@@ -47,12 +45,10 @@ final class JettyStore {
     }
 
     func append(_ record: JettyRecord) {
-        lock.withLock {
-            var items = load()
+        mutate { items in
             items.insert(record, at: 0)
-            save(capped(items))
+            items = capped(items)
         }
-        changes.send()
     }
 
     func delete(id: UUID) {
@@ -68,9 +64,7 @@ final class JettyStore {
     }
 
     func clear() {
-        lock.withLock {
-            defaults.removeObject(forKey: key)
-        }
+        lock.withLock { storage.remove() }
         changes.send()
     }
 
@@ -79,7 +73,7 @@ final class JettyStore {
         lock.withLock {
             var items = load()
             change(&items)
-            save(items)
+            storage.save(items)
         }
         changes.send()
     }
@@ -104,12 +98,6 @@ final class JettyStore {
     }
 
     private func load() -> [JettyRecord] {
-        guard let data = defaults.data(forKey: key) else { return [] }
-        return JettyJSONCoding.value([JettyRecord].self, from: data) ?? []
-    }
-
-    private func save(_ records: [JettyRecord]) {
-        guard let data = JettyJSONCoding.data(from: records) else { return }
-        defaults.set(data, forKey: key)
+        storage.load() ?? []
     }
 }

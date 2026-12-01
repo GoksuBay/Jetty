@@ -8,51 +8,51 @@
 import SwiftUI
 
 enum JettyAppearance {
+    private static let codeFontSize: CGFloat = 13
+    private static let slowDuration: TimeInterval = 0.5
+    private static let verySlowDuration: TimeInterval = 2
+
+    static let codeFont = Font.system(size: codeFontSize, design: .monospaced)
+    static let codeUIFont = UIFont.monospacedSystemFont(ofSize: codeFontSize, weight: .regular)
+    /// Status color of a call that has not finished.
+    static let liveColor = Color.blue
+
     static func methodColor(for method: String) -> Color {
-        switch method.uppercased() {
-        case "GET":
-            .green
-        case "POST":
-            .blue
-        case "PUT":
-            .orange
-        case "PATCH":
-            .purple
-        case "DELETE":
-            .red
-        default:
-            .gray
+        switch JettyHTTPMethod(rawValue: method.uppercased()) {
+        case .get: .green
+        case .post: .blue
+        case .put: .orange
+        case .patch: .purple
+        case .delete: .red
+        case nil: .gray
         }
     }
 
     static func statusColor(for record: JettyRecord) -> Color {
-        if record.urlErrorCode == URLError.Code.cancelled.rawValue {
-            return .secondary
-        }
-        if record.blocked || record.urlErrorCode == URLError.Code.timedOut.rawValue {
-            return .orange
-        }
-        if let code = record.statusCode {
-            if (200 ..< 300).contains(code) {
-                return .green
+        switch record.outcome {
+        case .cancelled, .pending:
+            .secondary
+        case .blocked, .timedOut:
+            .orange
+        case .failed:
+            .red
+        case let .status(code):
+            if JettyHTTP.successStatusCodes.contains(code) {
+                .green
+            } else if JettyHTTP.errorStatusCodes.contains(code) {
+                .red
+            } else {
+                .blue
             }
-            if code >= 400 {
-                return .red
-            }
-            return .blue
         }
-        if record.errorDescription != nil {
-            return .red
-        }
-        return .secondary
     }
 
     /// Under 500 ms is gray, under 2 s is orange, and anything longer is red.
     static func durationColor(for duration: TimeInterval) -> Color {
-        if duration < 0.5 {
+        if duration < slowDuration {
             return .gray
         }
-        if duration < 2 {
+        if duration < verySlowDuration {
             return .orange
         }
         return .red
@@ -62,6 +62,7 @@ enum JettyAppearance {
 final class JettyToastCenter: ObservableObject {
     @Published var message: String?
 
+    private let visibleDuration: TimeInterval = 1.25
     private var hideWork: DispatchWorkItem?
 
     func show(_ text: String) {
@@ -71,6 +72,6 @@ final class JettyToastCenter: ObservableObject {
             self?.message = nil
         }
         hideWork = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.25, execute: work)
+        DispatchQueue.main.asyncAfter(deadline: .now() + visibleDuration, execute: work)
     }
 }
