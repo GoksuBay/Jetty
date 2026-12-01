@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
 concurrency:
   group: tests-${{ github.ref }}
@@ -16,9 +17,30 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Show Xcode version
+        run: xcodebuild -version
+
+      - name: Pick a simulator
+        id: simulator
+        run: |
+          device=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          runtimes = json.load(sys.stdin)["devices"]
+          ios = sorted((key for key in runtimes if ".iOS-" in key), reverse=True)
+          for key in ios:
+              for device in runtimes[key]:
+                  if device["name"].startswith("iPhone"):
+                      print(device["udid"], device["name"], key.split(".")[-1], sep="|")
+                      sys.exit()
+          sys.exit("No available iPhone simulator")
+          ')
+          IFS='|' read -r udid name runtime <<< "$device"
+          echo "Using $name ($runtime)"
+          echo "udid=$udid" >> "$GITHUB_OUTPUT"
+
       - name: Run tests
         run: |
           xcodebuild \
             -scheme Jetty \
-            -destination 'platform=iOS Simulator,name=iPhone 16' \
+            -destination "id=${{ steps.simulator.outputs.udid }}" \
             test
