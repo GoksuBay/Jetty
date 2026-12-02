@@ -11,7 +11,7 @@
   <a href="https://github.com/GoksuBay/Jetty/actions/workflows/tests.yml"><img src="https://github.com/GoksuBay/Jetty/actions/workflows/tests.yml/badge.svg" alt="Tests"/></a>
   <a href="https://github.com/GoksuBay/Jetty/tags"><img src="https://img.shields.io/github/v/tag/GoksuBay/Jetty?sort=semver&label=version&color=blue" alt="Version"/></a>
   <a href="#requirements"><img src="https://img.shields.io/badge/platform-iOS%2016.0%2B-blue.svg" alt="Platform: iOS 16.0+"/></a>
-  <a href="https://swift.org"><img src="https://img.shields.io/badge/Swift-5.9-F05138.svg?logo=swift&logoColor=white" alt="Swift 5.9"/></a>
+  <a href="https://swift.org"><img src="https://img.shields.io/badge/Swift-5.9%2B-F05138.svg?logo=swift&logoColor=white" alt="Swift 5.9+"/></a>
   <a href="#swift-package-manager"><img src="https://img.shields.io/badge/SPM-compatible-4BC51D.svg" alt="Swift Package Manager compatible"/></a>
   <a href="LICENSE"><img src="https://img.shields.io/github/license/GoksuBay/Jetty?color=blue" alt="License"/></a>
 </p>
