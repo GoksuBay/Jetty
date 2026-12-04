@@ -55,7 +55,9 @@ struct JettyModifierView: View {
             case .request:
                 requestFields
             case .response:
-                parameterSection
+                if model.hasParameters(viewModel.record) {
+                    parameterSection
+                }
                 responseFields
             }
 
@@ -87,21 +89,39 @@ struct JettyModifierView: View {
 
     private var parameterSection: some View {
         Section {
-            JettySectionLabel(title: JettyStrings.Modifier.parameters)
-            if viewModel.responseDraft.parameters.isEmpty {
-                JettyNote(text: JettyStrings.Modifier.noParameters)
-            } else {
-                ForEach($viewModel.responseDraft.parameters) { $rule in
-                    HStack(spacing: 12) {
-                        Text(rule.name)
-                            .font(.subheadline.weight(.semibold))
-                            .lineLimit(1)
-                            .frame(maxWidth: 140, alignment: .leading)
-                        TextField(JettyStrings.Modifier.any, text: $rule.value)
-                            .jettyTyping()
-                    }
+            HStack(alignment: .center, spacing: 12) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(JettyStrings.Modifier.onlyThisParameter)
+                    Text(model.parameterLockNote(for: viewModel.record))
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
                 }
-                JettyNote(text: JettyStrings.Modifier.emptyParameter)
+                Spacer(minLength: 8)
+                Toggle(
+                    JettyStrings.Modifier.onlyThisParameter,
+                    isOn: model.parameterLockBinding(for: viewModel.record)
+                )
+                .labelsHidden()
+                .tint(.green)
+            }
+            ForEach(model.parameterFields(for: viewModel.record), id: \.name) { rule in
+                HStack(spacing: 12) {
+                    Text(rule.name)
+                        .font(.subheadline.weight(.semibold))
+                        .lineLimit(1)
+                        .frame(maxWidth: 140, alignment: .leading)
+                    TextField(
+                        JettyStrings.Modifier.value,
+                        text: model.parameterValueBinding(for: viewModel.record, name: rule.name)
+                    )
+                    .jettyTyping()
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 8)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            .strokeBorder(Color(.separator), lineWidth: 1.5)
+                    )
+                }
             }
         }
         .jettyCardRows()

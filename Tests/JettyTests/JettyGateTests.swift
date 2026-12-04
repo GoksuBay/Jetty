@@ -44,6 +44,54 @@ extension JettyUnitTests {
         }
 
         @Test
+        func parameterLockStaysOutsideTheBlockList() {
+            // Arrange
+            let isolated = JettyTestSupport.isolatedDefaults()
+            defer { isolated.reset() }
+            let gate = JettyGate(defaults: isolated.defaults)
+            let locks = JettyParameterLocks(defaults: isolated.defaults)
+            let host = "shop-\(UUID().uuidString).example"
+            let record = JettyTestSupport.record(
+                method: "GET",
+                url: "https://\(host)/catalog/products/product456"
+            )
+            let other = URL(string: "https://\(host)/catalog/products/product123")!
+
+            // Act
+            gate.setBlocked(true, endpoint: record.endpointKey)
+            locks.setLocked(true, record: record)
+            let stored = isolated.defaults.stringArray(forKey: "jetty.blockedEndpoints")
+            let reloaded = JettyParameterLocks(defaults: isolated.defaults)
+
+            // Assert
+            #expect(stored == [record.endpointKey])
+            #expect(reloaded.covers(endpoint: record.endpointKey, url: URL(string: record.url)))
+            #expect(reloaded.covers(endpoint: record.endpointKey, url: other) == false)
+        }
+
+        @Test
+        func typingAParameterLeavesTheSwitchOff() {
+            // Arrange
+            JettyRoutes.shared.reset()
+            defer { JettyRoutes.shared.reset() }
+            let isolated = JettyTestSupport.isolatedDefaults()
+            defer { isolated.reset() }
+            let locks = JettyParameterLocks(defaults: isolated.defaults)
+            let record = JettyTestSupport.record(
+                method: "GET",
+                url: "https://shop-\(UUID().uuidString).example/orders/product456"
+            )
+
+            // Act
+            locks.setValue("linen", name: "productNumber", record: record)
+            let stored = locks.lock(for: record.endpointKey)
+
+            // Assert
+            #expect(stored?.enabled == false)
+            #expect(stored?.parameters.first { $0.name == "productNumber" }?.value == "linen")
+        }
+
+        @Test
         func blockedValuesAreStoredAsAStringArray() {
             // Arrange
             let isolated = JettyTestSupport.isolatedDefaults()

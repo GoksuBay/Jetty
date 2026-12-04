@@ -16,13 +16,14 @@ extension JettyUnitTests {
         @Test
         func clearDropsRecordsBlocksModifiersAndDelays() {
             // Arrange
-            let url = "https://clear-\(UUID().uuidString).test/file"
+            let url = "https://clear-\(UUID().uuidString).test/orders/product456"
             let record = JettyTestSupport.record(url: url, statusCode: 200)
             let endpoint = record.endpointKey
             var delay = JettyDelay()
             delay.timeoutEnabled = true
             JettyStore.shared.append(record)
             JettyGate.shared.setBlocked(true, endpoint: endpoint)
+            JettyParameterLocks.shared.setLocked(true, record: record)
             JettyModifiers.shared.setRequest(
                 JettyRequestOverride(enabled: true, method: "POST", url: url, headers: [], body: "{}"),
                 for: endpoint
@@ -35,6 +36,7 @@ extension JettyUnitTests {
             // Assert
             #expect(JettyStore.shared.calls().contains { $0.url == url } == false)
             #expect(JettyGate.shared.isBlocked(endpoint) == false)
+            #expect(JettyParameterLocks.shared.lock(for: endpoint) == nil)
             #expect(JettyModifiers.shared.requestOverride(for: endpoint) == nil)
             #expect(JettyDelays.shared.setting(for: endpoint) == nil)
         }

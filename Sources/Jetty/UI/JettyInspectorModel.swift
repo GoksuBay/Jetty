@@ -29,6 +29,7 @@ final class JettyInspectorModel: ObservableObject {
     @Published private(set) var calls: [JettyRecord] = []
     @Published private(set) var live: [JettyLiveCall] = []
     @Published private(set) var blockedEndpoints: Set<String> = []
+    @Published private(set) var parameterLocks: [String: JettyParameterLock] = [:]
     @Published private(set) var modifiers: [String: JettyModifierState] = [:]
     @Published private(set) var delays: [String: JettyDelay] = [:]
 
@@ -43,6 +44,7 @@ final class JettyInspectorModel: ObservableObject {
         calls = JettyStore.shared.calls()
         live = JettyLive.shared.current()
         blockedEndpoints = JettyGate.shared.endpoints()
+        parameterLocks = JettyParameterLocks.shared.all()
         modifiers = Self.currentModifiers()
         delays = JettyDelays.shared.all()
         observe()
@@ -57,6 +59,10 @@ final class JettyInspectorModel: ObservableObject {
         }
         refresh(on: JettyLive.shared.changes) { $0.live = JettyLive.shared.current() }
         refresh(on: JettyGate.shared.changes) { $0.blockedEndpoints = JettyGate.shared.endpoints() }
+        refresh(on: JettyParameterLocks.shared.changes) { model in
+            model.parameterLocks = JettyParameterLocks.shared.all()
+            model.modifiers = Self.currentModifiers()
+        }
         refresh(on: JettyModifiers.shared.changes) { $0.modifiers = Self.currentModifiers() }
         refresh(on: JettyDelays.shared.changes) { $0.delays = JettyDelays.shared.all() }
     }
@@ -105,18 +111,57 @@ final class JettyInspectorModel: ObservableObject {
         )
     }
 
+    func hasParameters(_ record: JettyRecord) -> Bool {
+        !JettyEndpoint.parameters(in: record.url).isEmpty
+    }
+
+    func parameterLockBinding(for record: JettyRecord) -> Binding<Bool> {
+        Binding(
+            get: { self.isParameterLocked(record.endpointKey) },
+            set: { JettyParameterLocks.shared.setLocked($0, record: record) }
+        )
+    }
+
+    func parameterLockNote(for record: JettyRecord) -> String {
+        isParameterLocked(record.endpointKey)
+            ? JettyStrings.Modifier.onlyThisParameterOn
+            : JettyStrings.Modifier.onlyThisParameterOff
+    }
+
+    func parameterFields(for record: JettyRecord) -> [JettyParameterRule] {
+        let discovered = JettyEndpoint.parameters(in: record.url)
+        let saved = parameterLocks[record.endpointKey]?.parameters ?? []
+        return discovered.map { found in
+            saved.first { $0.name == found.name } ?? found
+        }
+    }
+
+    func parameterValueBinding(for record: JettyRecord, name: String) -> Binding<String> {
+        Binding(
+            get: { self.parameterFields(for: record).first { $0.name == name }?.value ?? "" },
+            set: { JettyParameterLocks.shared.setValue($0, name: name, record: record) }
+        )
+    }
+
     // MARK: - Private
     private static func currentModifiers() -> [String: JettyModifierState] {
         let requests = JettyModifiers.shared.requests()
         let responses = JettyModifiers.shared.responses()
+        let locks = JettyParameterLocks.shared.all()
         var states: [String: JettyModifierState] = [:]
-        for endpoint in Set(requests.keys).union(responses.keys) {
+        for endpoint in Set(requests.keys).union(responses.keys).union(locks.keys) {
+            let lock = locks[endpoint]
+            let values = lock?.enabled == true ? lock?.scopedValues ?? [] : []
             states[endpoint] = JettyModifierState(
                 requestEnabled: requests[endpoint]?.enabled == true,
                 responseDelivers: responses[endpoint]?.delivers == true,
-                scopedValues: responses[endpoint]?.scopedValues ?? []
+                scopedValues: values
             )
         }
         return states
+    }
+
+    private func isParameterLocked(_ endpoint: String) -> Bool {
+        parameterLocks[endpoint]?.enabled == true
     }
 }
