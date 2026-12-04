@@ -77,10 +77,44 @@ extension JettyUnitTests {
             let filtered = viewModel.sectionTitle(for: 2)
             viewModel.mode = .all
             let all = viewModel.sectionTitle(for: 2)
+            viewModel.mode = .modified
+            let modified = viewModel.sectionTitle(for: 2)
+            let emptyTitle = viewModel.emptyTitle
 
             // Assert
             #expect(filtered == "2 endpoints")
             #expect(all == "2 requests")
+            #expect(modified == "2 modified")
+            #expect(emptyTitle == "No modified responses")
+        }
+
+        @Test
+        func modifiedModeKeepsBlockedAndMockedOrders() {
+            // Arrange
+            let viewModel = JettyListViewModel()
+            viewModel.mode = .modified
+            let shipped = JettyTestSupport.record(url: "https://shop.example/orders/order123", statusCode: 200)
+            let blocked = JettyTestSupport.record(
+                url: "https://shop.example/orders/order456",
+                statusCode: nil,
+                blocked: true
+            )
+            let mocked = JettyTestSupport.record(
+                url: "https://shop.example/catalog/products/product456",
+                statusCode: 200,
+                responseModified: true
+            )
+            let edited = JettyTestSupport.record(
+                url: "https://shop.example/catalog/products/product123",
+                statusCode: 200,
+                requestModified: true
+            )
+
+            // Act
+            let rows = viewModel.rows(in: [mocked, blocked, shipped, edited], live: [])
+
+            // Assert
+            #expect(rows.map(\.id) == [mocked.id, blocked.id])
         }
 
         @Test

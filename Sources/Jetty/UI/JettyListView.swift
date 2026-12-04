@@ -196,9 +196,9 @@ struct JettyListView: View {
                     methodBadge(record.method)
                     VStack(alignment: .leading, spacing: 4) {
                         JettyRecordTitle(
-                            text: viewModel.mode == .all ? record.url : record.pathText,
-                            monospaced: viewModel.mode == .all,
-                            lineLimit: viewModel.mode == .all ? 3 : 2
+                            text: showsEachCall ? record.url : record.pathText,
+                            monospaced: showsEachCall,
+                            lineLimit: showsEachCall ? 3 : 2
                         )
                         JettyRecordMeta(
                             record: record,
@@ -238,8 +238,12 @@ struct JettyListView: View {
 
     // MARK: - Private
 
+    private var showsEachCall: Bool {
+        viewModel.mode != .filtered
+    }
+
     private func mark(for record: JettyRecord) -> JettyModification {
-        viewModel.mode == .all
+        showsEachCall
             ? record.modification
             : model.modifierState(for: record.endpointKey).mark
     }

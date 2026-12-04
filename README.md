@@ -61,7 +61,7 @@ Jetty has no third-party dependencies.
 ### 🌐 Network Inspector
 
 - **HTTP monitoring:** Captures `URLSession` requests and responses.
-- **Filtered and All:** Filtered, the default view, shows one row per endpoint. All shows every stored call.
+- **Filtered, All, and Modified:** Filtered, the default view, shows one row per endpoint. All shows every stored call. Modified shows calls that were blocked or returned as a mock.
 - **Live progress:** A running call reads **Sending**. When the response includes a `Content-Length`, the row shows the percentage received.
 - **Duration:** Gray under 500 ms, orange from 500 ms to 2 s, and red at 2 s or longer.
 - **Readable payloads:** JSON is pretty-printed and colored, and headers use their own colors. Binary bodies appear as their size.

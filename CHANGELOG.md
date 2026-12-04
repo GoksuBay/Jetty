@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Added
 
 - **Only this parameter** is on Modify Response and starts off. Turning it on limits a block or a response mock to the values in the bordered fields. Other values of that endpoint are sent.
+- **Modified** on the main list shows calls that were blocked or returned as a mock.
 
 ## [0.0.2] - 2026-12-02
 

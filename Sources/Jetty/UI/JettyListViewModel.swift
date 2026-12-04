@@ -37,11 +37,18 @@ final class JettyListViewModel: ObservableObject {
     }
 
     func sectionTitle(for count: Int) -> String {
-        mode == .filtered ? JettyStrings.List.endpoints(count) : JettyStrings.List.requests(count)
+        switch mode {
+        case .filtered: JettyStrings.List.endpoints(count)
+        case .all: JettyStrings.List.requests(count)
+        case .modified: JettyStrings.List.modified(count)
+        }
     }
 
     var emptyTitle: String {
-        query.trimmed.isEmpty ? JettyStrings.Common.noRequestsYet : JettyStrings.List.noMatches
+        if !query.trimmed.isEmpty {
+            return JettyStrings.List.noMatches
+        }
+        return mode == .modified ? JettyStrings.List.noModified : JettyStrings.Common.noRequestsYet
     }
 
     // MARK: - Private
@@ -57,6 +64,8 @@ final class JettyListViewModel: ObservableObject {
             return entries.filter { seen.insert($0.record.endpointKey).inserted }
         case .all:
             return entries
+        case .modified:
+            return entries.filter { $0.record.blocked || $0.record.responseModified }
         }
     }
 }

@@ -62,7 +62,9 @@ enum JettyStrings {
         static let searchPrompt = "Method, path, or status"
         static let filtered = "Filtered"
         static let all = "All"
+        static let modified = "Modified"
         static let noMatches = "No matching requests"
+        static let noModified = "No modified responses"
 
         static func sending(_ percent: Int?) -> String {
             percent.map { "Sending \($0)%" } ?? "Sending"
@@ -74,6 +76,10 @@ enum JettyStrings {
 
         static func requests(_ count: Int) -> String {
             "\(count) requests"
+        }
+
+        static func modified(_ count: Int) -> String {
+            "\(count) modified"
         }
     }
 
