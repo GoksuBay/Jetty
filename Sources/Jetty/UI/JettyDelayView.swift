@@ -23,7 +23,9 @@ struct JettyDelayView: View {
         List {
             if !model.isAllowed(viewModel.record.endpointKey) {
                 Section {
-                    JettyNote(text: JettyStrings.Delay.blocked, color: .orange)
+                    JettyBlockedNote(text: JettyStrings.Delay.blocked) {
+                        model.setAllowed(true, endpoint: viewModel.record.endpointKey)
+                    }
                 }
             }
             Section {

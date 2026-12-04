@@ -11,6 +11,7 @@ import Foundation
 enum JettyDefaultsKey: String {
     case records = "jetty.records"
     case blockedEndpoints = "jetty.blockedEndpoints"
+    case parameterLocks = "jetty.parameterLocks"
     case requestOverrides = "jetty.requestOverrides"
     case responseOverrides = "jetty.responseOverrides"
     case delays = "jetty.delays"

@@ -47,6 +47,14 @@ enum JettyAppearance {
         }
     }
 
+    static func markColor(for mark: JettyModification) -> Color {
+        switch mark {
+        case .none: .secondary
+        case .edited: .orange
+        case .mock: .purple
+        }
+    }
+
     /// Under 500 ms is gray, under 2 s is orange, and anything longer is red.
     static func durationColor(for duration: TimeInterval) -> Color {
         if duration < slowDuration {
@@ -59,19 +67,31 @@ enum JettyAppearance {
     }
 }
 
+struct JettyToast: Equatable {
+    enum Style {
+        case success
+        case warning
+    }
+
+    let text: String
+    let style: Style
+}
+
 final class JettyToastCenter: ObservableObject {
-    @Published var message: String?
+    @Published var message: JettyToast?
 
     private let visibleDuration: TimeInterval = 1.25
+    private let warningDuration: TimeInterval = 2.5
     private var hideWork: DispatchWorkItem?
 
-    func show(_ text: String) {
-        message = text
+    func show(_ text: String, style: JettyToast.Style = .success) {
+        message = JettyToast(text: text, style: style)
         hideWork?.cancel()
         let work = DispatchWorkItem { [weak self] in
             self?.message = nil
         }
         hideWork = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + visibleDuration, execute: work)
+        let duration = style == .warning ? warningDuration : visibleDuration
+        DispatchQueue.main.asyncAfter(deadline: .now() + duration, execute: work)
     }
 }

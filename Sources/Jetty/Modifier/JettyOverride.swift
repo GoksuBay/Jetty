@@ -59,6 +59,19 @@ struct JettyParameterRule: Codable, Equatable, Hashable, Identifiable {
     }
 }
 
+extension Array where Element == JettyParameterRule {
+    /// Dolu bir değer yalnız o çağrıya uyar. Boş değer bütün çağrıları geçer.
+    func matches(url: URL?) -> Bool {
+        let rules = filter { !$0.isWildcard }
+        guard !rules.isEmpty else { return true }
+        guard let url else { return false }
+        let actual = JettyEndpoint.parameterValues(in: url)
+        return rules.allSatisfy { rule in
+            actual[rule.name] == rule.value.trimmed
+        }
+    }
+}
+
 struct JettyResponseOverride: Codable, Equatable, Hashable {
     var enabled: Bool
     var statusCode: Int
@@ -85,16 +98,10 @@ struct JettyResponseOverride: Codable, Equatable, Hashable {
         enabled && JettyHTTP.validStatusCodes.contains(statusCode)
     }
 
-    /// A filled parameter must equal the call. An empty value matches every call.
+    /// Dolu bir parametre çağrıdaki değerle aynı olmalı. Boş değer her çağrıya uyar.
     func matches(url: URL?) -> Bool {
         guard delivers else { return false }
-        let rules = parameters.filter { !$0.isWildcard }
-        guard !rules.isEmpty else { return true }
-        guard let url else { return false }
-        let actual = JettyEndpoint.parameterValues(in: url)
-        return rules.allSatisfy { rule in
-            actual[rule.name] == rule.value.trimmed
-        }
+        return parameters.matches(url: url)
     }
 
     var scopedValues: [String] {
@@ -118,13 +125,25 @@ struct JettyResponseOverride: Codable, Equatable, Hashable {
             statusCode: record.statusCode ?? JettyHTTP.defaultStatusCode,
             headers: JettyHeaderField.fields(from: record.responseHeaders),
             body: record.responseBody ?? "",
-            parameters: JettyEndpoint.parameters(in: record.url)
+            parameters: JettyEndpoint.parameters(in: record.url).map {
+                JettyParameterRule(id: $0.id, name: $0.name, value: "")
+            }
         )
     }
 
     static func draft(for record: JettyRecord, stored: JettyResponseOverride?) -> JettyResponseOverride {
-        guard var stored else { return seeded(from: record) }
-        stored.parameters = aligned(saved: stored.parameters, with: record.url)
+        guard var stored else {
+            var seeded = seeded(from: record)
+            if let rules = JettyParameterLocks.shared.appliedRules(for: record.endpointKey) {
+                seeded.parameters = rules
+            }
+            return seeded
+        }
+        if let rules = JettyParameterLocks.shared.appliedRules(for: record.endpointKey) {
+            stored.parameters = aligned(saved: rules, with: record.url)
+        } else {
+            stored.parameters = aligned(saved: stored.parameters, with: record.url)
+        }
         return stored
     }
 

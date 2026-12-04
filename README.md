@@ -61,7 +61,7 @@ Jetty has no third-party dependencies.
 ### 🌐 Network Inspector
 
 - **HTTP monitoring:** Captures `URLSession` requests and responses.
-- **Filtered and All:** Filtered, the default view, shows one row per endpoint. All shows every stored call.
+- **Endpoints, All, and Modified:** Endpoints, the default view, shows one row per endpoint and dims the ones that are blocked. All shows every stored call. Modified shows calls that were blocked or returned as a mock.
 - **Live progress:** A running call reads **Sending**. When the response includes a `Content-Length`, the row shows the percentage received.
 - **Duration:** Gray under 500 ms, orange from 500 ms to 2 s, and red at 2 s or longer.
 - **Readable payloads:** JSON is pretty-printed and colored, and headers use their own colors. Binary bodies appear as their size.
@@ -79,6 +79,7 @@ Jetty has no third-party dependencies.
 
 - **Per endpoint:** Each endpoint has its own switch. All switches are on by default.
 - **Offline failure:** When a switch is off, the call is not sent and fails with `URLError.notConnectedToInternet`.
+- **One value:** **Only this parameter** is on Modify Response and starts off. Turn it on and edit the value to block that value alone. `product/456` can fail while `product/123` is still sent.
 - **Priority:** A block takes precedence over a request modifier, a response mock, and a delay.
 
 <p align="center">
@@ -89,7 +90,7 @@ Jetty has no third-party dependencies.
 
 - **Request modifier:** Replaces the method, URL, headers, and body. The app still receives the real response, and the call stays listed under its original endpoint.
 - **Response modifier:** Returns a saved status, headers, and body without contacting the server. The status can be any code from 100 to 599, such as 403 or 404.
-- **Parameter scope:** Limits a response mock to specific parameter values. An empty value, or `{name}`, matches every call.
+- **Only this parameter:** On Modify Response. The switch starts off. Turn it on and edit the bordered value to limit a block or this mock to that value. Other values of the endpoint are sent. Off applies both to every value.
 - **Both enabled:** The app receives the mock, and the request is not sent.
 - **Quick choices:** Common methods and status codes, such as `POST` or `404`, can be picked with one tap.
 - **Header editing:** Add headers, swipe to delete them, or collapse the list.
@@ -128,7 +129,7 @@ Add Jetty to the dependencies in your `Package.swift`:
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/GoksuBay/Jetty.git", from: "0.0.1")
+    .package(url: "https://github.com/GoksuBay/Jetty.git", from: "0.0.2")
 ]
 ```
 
@@ -143,7 +144,7 @@ Then add the product to your target:
 )
 ```
 
-In Xcode, choose **File › Add Package Dependencies…**, enter the repository URL, and choose **Up to Next Major Version** starting at `0.0.1`:
+In Xcode, choose **File › Add Package Dependencies…**, enter the repository URL, and choose **Up to Next Major Version** starting at `0.0.2`:
 
 ```text
 https://github.com/GoksuBay/Jetty.git
@@ -219,7 +220,7 @@ These values apply only until a choice is saved in the inspector's Setup screen.
 | `Jetty.start(launch:)` | Starts capturing traffic and shows the inspector's entry points. |
 | `Jetty.stop()` | Hides the inspector. Traffic passes through without being recorded or blocked. |
 | `Jetty.isRunning` | Returns whether Jetty is currently capturing traffic. |
-| `Jetty.clear()` | Removes all records, blocked endpoints, modifiers, and delays. |
+| `Jetty.clear()` | Removes all records, blocked endpoints, parameter limits, modifiers, and delays. |
 | `Jetty.registerRoutes(_:)` | Registers path templates that control how calls are grouped into endpoints. |
 
 ## Configuration
@@ -279,7 +280,7 @@ Jetty limits how many calls it keeps:
 
 When a limit is reached, the oldest calls are removed. The per-endpoint limit stops a single endpoint from filling the whole log. Request and response bodies are stored in full, so large payloads take up space in `UserDefaults`.
 
-`Jetty.clear()` removes records, blocked endpoints, modifiers, and delays together. Clearing one endpoint's history removes only that endpoint's calls.
+`Jetty.clear()` removes records, blocked endpoints, parameter limits, modifiers, and delays together. Clearing one endpoint's history removes only that endpoint's calls.
 
 ## Privacy
 
@@ -321,7 +322,7 @@ Jetty replaces only segments it recognizes as IDs, such as numbers, UUIDs, or le
 
 <br/>
 
-A blocked endpoint takes precedence over every modifier. Turn the endpoint's switch back on. A mock also needs a status code from 100 to 599, and each filled parameter value must match the call.
+A blocked endpoint takes precedence over every modifier. Turn the endpoint's switch back on. A mock also needs a status code from 100 to 599. **Only this parameter** limits a block or a mock to one value; other values of that endpoint are sent.
 
 </details>
 

@@ -15,13 +15,13 @@ enum JettyStrings {
         static let jetty = "Jetty"
         static let close = "Close"
         static let cancel = "Cancel"
-        static let back = "Back"
         static let allowRequest = "Allow request"
         static let on = "On"
         static let off = "Off"
         static let mock = "Mock"
         static let edited = "Edited"
         static let noRequestsYet = "No requests yet"
+        static let allowEndpoint = "Allow"
         static let clearSearch = "Clear search"
         static let previousMatch = "Previous match"
         static let nextMatch = "Next match"
@@ -37,7 +37,6 @@ enum JettyStrings {
         static let cancelled = "Cancelled"
         static let timedOut = "Timeout"
         static let placeholder = "—"
-        static let separator = "  ·  "
         static let shortSeparator = " · "
 
         static func onScoped(_ values: [String]) -> String {
@@ -57,12 +56,17 @@ enum JettyStrings {
         static let setup = "Setup"
         static let clear = "Clear"
         static let clearTitle = "Clear requests?"
-        static let clearMessage = "Blocked endpoints, modifiers, and delays are cleared too."
+        static let clearMessage = "Blocked endpoints, parameter limits, modifiers, and delays are cleared too."
         static let picker = "Requests"
         static let searchPrompt = "Method, path, or status"
-        static let filtered = "Filtered"
+        static let filtered = "Endpoints"
         static let all = "All"
+        static let modified = "Modified"
         static let noMatches = "No matching requests"
+        static let noModified = "No modified responses"
+        static let noRequestsHint = "Calls made with URLSession appear here as soon as they start."
+        static let noMatchesHint = "Try a method, a part of the path, or a status code."
+        static let noModifiedHint = "Blocked calls and mocked responses appear here."
 
         static func sending(_ percent: Int?) -> String {
             percent.map { "Sending \($0)%" } ?? "Sending"
@@ -75,13 +79,20 @@ enum JettyStrings {
         static func requests(_ count: Int) -> String {
             "\(count) requests"
         }
+
+        static func modified(_ count: Int) -> String {
+            "\(count) modified"
+        }
     }
 
     // MARK: - Detail
 
     enum Detail {
         static let title = "Details"
-        static let actions = "ACTIONS"
+        static let inspect = "Inspect"
+        static let change = "Change behavior"
+        static let copyAndShare = "Copy and share"
+        static let shareCurl = "Share cURL"
         static let allowFootnote = "Off skips the next call and fails it as a network error."
     }
 
@@ -107,7 +118,10 @@ enum JettyStrings {
         static let useRequest = "Use modified request"
         static let requestNote = "The next call sends this method, URL, headers, and body."
         static let useResponse = "Use this response"
-        static let responseNote = "The app receives this status, headers, and body. The request is not sent. A parameter value limits it to that call."
+        static let responseNote = "The app receives this status, headers, and body. The request is not sent."
+        static let onlyThisParameter = "Only this parameter"
+        static let onlyThisParameterOff = "Block and mock apply to every value of this endpoint."
+        static let onlyThisParameterOn = "Block and mock apply only to the values below. Other values are sent."
         static let reset = "Reset response"
         static let blocked = "This endpoint is blocked. Allow it before the modifier can run."
         static let mockOn = "A response mock is on, so the app still receives that response."
@@ -115,10 +129,6 @@ enum JettyStrings {
         static let request = "Request"
         static let method = "Method"
         static let url = "URL"
-        static let parameters = "Parameters"
-        static let noParameters = "This endpoint has no parameters, so the response applies to every call."
-        static let any = "Any"
-        static let emptyParameter = "Leave a value empty to match every call to this endpoint."
         static let status = "Status"
         static let statusCode = "Status code"
         static let headers = "Headers"

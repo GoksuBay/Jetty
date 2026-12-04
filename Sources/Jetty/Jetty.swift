@@ -41,6 +41,7 @@ public enum Jetty {
     public static func clear() {
         JettyStore.shared.clear()
         JettyGate.shared.clear()
+        JettyParameterLocks.shared.clear()
         JettyModifiers.shared.clear()
         JettyDelays.shared.clear()
     }

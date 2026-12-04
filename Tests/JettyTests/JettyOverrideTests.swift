@@ -423,6 +423,159 @@ extension JettyUnitTests {
         }
 
         @Test
+        func parameterLockBlocksOnlyTheMatchingProduct() {
+            // Arrange
+            JettyRoutes.shared.reset()
+            defer { JettyRoutes.shared.reset() }
+            JettyRoutes.shared.register(["catalog/products/{productNumber}"])
+            let sample = catalogPair()
+            let matched = sample.matched
+            let other = sample.other
+            let record = sample.record
+            let endpoint = sample.endpoint
+            JettyParameterLocks.shared.setLocked(true, record: record)
+            JettyGate.shared.setBlocked(true, endpoint: endpoint)
+            defer { cleanTraffic(endpoint) }
+
+            // Act
+            let matchedPlan = JettyTraffic.plan(for: request(matched))
+            let otherPlan = JettyTraffic.plan(for: request(other))
+
+            // Assert
+            guard case .blocked = matchedPlan.step else {
+                Issue.record("Expected product456 to be blocked")
+                return
+            }
+            guard case .send = otherPlan.step else {
+                Issue.record("Expected product123 to be sent")
+                return
+            }
+        }
+
+        @Test
+        func unlockingTheParameterBlocksEveryProduct() {
+            // Arrange
+            JettyRoutes.shared.reset()
+            defer { JettyRoutes.shared.reset() }
+            JettyRoutes.shared.register(["catalog/products/{productNumber}"])
+            let sample = catalogPair()
+            let matched = sample.matched
+            let other = sample.other
+            let record = sample.record
+            let endpoint = sample.endpoint
+            JettyParameterLocks.shared.setLocked(true, record: record)
+            JettyGate.shared.setBlocked(true, endpoint: endpoint)
+            JettyParameterLocks.shared.setLocked(false, record: record)
+            defer { cleanTraffic(endpoint) }
+
+            // Act
+            let matchedPlan = JettyTraffic.plan(for: request(matched))
+            let otherPlan = JettyTraffic.plan(for: request(other))
+
+            // Assert
+            guard case .blocked = matchedPlan.step, case .blocked = otherPlan.step else {
+                Issue.record("Expected both products to be blocked")
+                return
+            }
+        }
+
+        @Test
+        func parameterLockMocksOnlyTheMatchingProduct() {
+            // Arrange
+            JettyRoutes.shared.reset()
+            defer { JettyRoutes.shared.reset() }
+            JettyRoutes.shared.register(["catalog/products/{productNumber}"])
+            let sample = catalogPair()
+            let matched = sample.matched
+            let other = sample.other
+            let record = sample.record
+            let endpoint = sample.endpoint
+            JettyModifiers.shared.setResponse(
+                JettyResponseOverride(enabled: true, statusCode: 200, headers: [], body: "{\"sku\":\"linen\"}"),
+                for: endpoint
+            )
+            JettyParameterLocks.shared.setLocked(true, record: record)
+            defer { cleanTraffic(endpoint) }
+
+            // Act
+            let matchedPlan = JettyTraffic.plan(for: request(matched))
+            let otherPlan = JettyTraffic.plan(for: request(other))
+
+            // Assert
+            guard case let .mock(response, body) = matchedPlan.step else {
+                Issue.record("Expected product456 to be mocked")
+                return
+            }
+            #expect(response.statusCode == 200)
+            #expect(body == Data("{\"sku\":\"linen\"}".utf8))
+            guard case .send = otherPlan.step else {
+                Issue.record("Expected product123 to be sent")
+                return
+            }
+        }
+
+        @Test
+        func savedParameterDoesNotLimitTheBlockWhileTheSwitchIsOff() {
+            // Arrange
+            JettyRoutes.shared.reset()
+            defer { JettyRoutes.shared.reset() }
+            JettyRoutes.shared.register(["catalog/products/{productNumber}"])
+            let sample = catalogPair()
+            let matched = sample.matched
+            let other = sample.other
+            let endpoint = sample.endpoint
+            JettyModifiers.shared.setResponse(
+                JettyResponseOverride(
+                    enabled: true,
+                    statusCode: 200,
+                    headers: [],
+                    body: "{\"sku\":\"linen\"}",
+                    parameters: [JettyParameterRule(id: UUID(), name: "productNumber", value: "product456")]
+                ),
+                for: endpoint
+            )
+            JettyGate.shared.setBlocked(true, endpoint: endpoint)
+            defer { cleanTraffic(endpoint) }
+
+            // Act
+            let matchedPlan = JettyTraffic.plan(for: request(matched))
+            let otherPlan = JettyTraffic.plan(for: request(other))
+
+            // Assert
+            guard case .blocked = matchedPlan.step, case .blocked = otherPlan.step else {
+                Issue.record("Expected both products to be blocked while the switch is off")
+                return
+            }
+        }
+
+        @Test
+        func typedParameterReplacesTheCapturedProduct() {
+            // Arrange
+            JettyRoutes.shared.reset()
+            defer { JettyRoutes.shared.reset() }
+            JettyRoutes.shared.register(["catalog/products/{productNumber}"])
+            let sample = catalogPair()
+            JettyParameterLocks.shared.setLocked(true, record: sample.record)
+            JettyParameterLocks.shared.setValue("product123", name: "productNumber", record: sample.record)
+            JettyGate.shared.setBlocked(true, endpoint: sample.endpoint)
+            defer { cleanTraffic(sample.endpoint) }
+
+            // Act
+            let typedPlan = JettyTraffic.plan(for: request(sample.other))
+            let capturedPlan = JettyTraffic.plan(for: request(sample.matched))
+
+            // Assert
+            guard case .blocked = typedPlan.step else {
+                Issue.record("Expected the typed product123 to be blocked")
+                return
+            }
+            guard case .send = capturedPlan.step else {
+                Issue.record("Expected product456 to be sent")
+                return
+            }
+        }
+
+        @Test
         func parameterMismatchSendsTheCall() {
             // Arrange
             JettyRoutes.shared.reset()
@@ -432,16 +585,13 @@ extension JettyUnitTests {
             var prepared = URLRequest(url: url)
             prepared.httpMethod = "GET"
             let endpoint = JettyEndpoint.key(method: "GET", url: url)
+            let record = JettyTestSupport.record(method: "GET", url: url.absoluteString)
             JettyModifiers.shared.setResponse(
-                JettyResponseOverride(
-                    enabled: true,
-                    statusCode: 403,
-                    headers: [],
-                    body: "no",
-                    parameters: [JettyParameterRule(id: UUID(), name: "productNumber", value: "product123")]
-                ),
+                JettyResponseOverride(enabled: true, statusCode: 403, headers: [], body: "no"),
                 for: endpoint
             )
+            JettyParameterLocks.shared.setLocked(true, record: record)
+            JettyParameterLocks.shared.setValue("product123", name: "productNumber", record: record)
             defer { cleanTraffic(endpoint) }
 
             // Act
@@ -486,6 +636,24 @@ extension JettyUnitTests {
             #expect(outbound.httpBody == Data("{}".utf8))
         }
 
+        private func catalogPair() -> (matched: String, other: URL, record: JettyRecord, endpoint: String) {
+            let host = "shop-\(UUID().uuidString).example"
+            let matched = "https://\(host)/catalog/products/product456"
+            let other = URL(string: "https://\(host)/catalog/products/product123")!
+            let record = JettyTestSupport.record(method: "GET", url: matched)
+            return (matched, other, record, record.endpointKey)
+        }
+
+        private func request(_ url: URL) -> URLRequest {
+            var request = URLRequest(url: url)
+            request.httpMethod = "GET"
+            return request
+        }
+
+        private func request(_ url: String) -> URLRequest {
+            request(URL(string: url)!)
+        }
+
         private func trafficRequest() -> URLRequest {
             let url = URL(string: "https://traffic-\(UUID().uuidString).test/file")!
             var request = URLRequest(url: url)
@@ -504,6 +672,7 @@ extension JettyUnitTests {
                 JettyResponseOverride(enabled: false, statusCode: 200, headers: [], body: ""),
                 for: endpoint
             )
+            JettyParameterLocks.shared.remove(endpoint)
         }
     }
 }

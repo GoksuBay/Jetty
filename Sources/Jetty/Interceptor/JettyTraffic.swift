@@ -27,7 +27,10 @@ struct JettyTrafficPlan {
 enum JettyTraffic {
     static func plan(for prepared: URLRequest) -> JettyTrafficPlan {
         let endpoint = JettyEndpoint.key(method: prepared.httpMethod ?? JettyHTTP.defaultMethod, url: prepared.url)
-        guard !JettyGate.shared.isBlocked(endpoint) else {
+        // Engel, kilitli parametreye uymayan çağrıyı geçirir.
+        let blocked = JettyGate.shared.isBlocked(endpoint)
+            && JettyParameterLocks.shared.covers(endpoint: endpoint, url: prepared.url)
+        guard !blocked else {
             return JettyTrafficPlan(
                 endpoint: endpoint,
                 request: prepared,
@@ -58,7 +61,8 @@ enum JettyTraffic {
         outbound: URLRequest
     ) -> (HTTPURLResponse, Data)? {
         guard let override = JettyModifiers.shared.responseOverride(for: endpoint),
-              override.matches(url: prepared.url),
+              override.delivers,
+              JettyParameterLocks.shared.covers(endpoint: endpoint, url: prepared.url),
               let url = prepared.url ?? outbound.url else {
             return nil
         }
