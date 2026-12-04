@@ -15,13 +15,13 @@ enum JettyStrings {
         static let jetty = "Jetty"
         static let close = "Close"
         static let cancel = "Cancel"
-        static let back = "Back"
         static let allowRequest = "Allow request"
         static let on = "On"
         static let off = "Off"
         static let mock = "Mock"
         static let edited = "Edited"
         static let noRequestsYet = "No requests yet"
+        static let allowEndpoint = "Allow"
         static let clearSearch = "Clear search"
         static let previousMatch = "Previous match"
         static let nextMatch = "Next match"
@@ -37,7 +37,6 @@ enum JettyStrings {
         static let cancelled = "Cancelled"
         static let timedOut = "Timeout"
         static let placeholder = "—"
-        static let separator = "  ·  "
         static let shortSeparator = " · "
 
         static func onScoped(_ values: [String]) -> String {
@@ -60,11 +59,14 @@ enum JettyStrings {
         static let clearMessage = "Blocked endpoints, parameter limits, modifiers, and delays are cleared too."
         static let picker = "Requests"
         static let searchPrompt = "Method, path, or status"
-        static let filtered = "Filtered"
+        static let filtered = "Endpoints"
         static let all = "All"
         static let modified = "Modified"
         static let noMatches = "No matching requests"
         static let noModified = "No modified responses"
+        static let noRequestsHint = "Calls made with URLSession appear here as soon as they start."
+        static let noMatchesHint = "Try a method, a part of the path, or a status code."
+        static let noModifiedHint = "Blocked calls and mocked responses appear here."
 
         static func sending(_ percent: Int?) -> String {
             percent.map { "Sending \($0)%" } ?? "Sending"
@@ -87,7 +89,10 @@ enum JettyStrings {
 
     enum Detail {
         static let title = "Details"
-        static let actions = "ACTIONS"
+        static let inspect = "Inspect"
+        static let change = "Change behavior"
+        static let copyAndShare = "Copy and share"
+        static let shareCurl = "Share cURL"
         static let allowFootnote = "Off skips the next call and fails it as a network error."
     }
 

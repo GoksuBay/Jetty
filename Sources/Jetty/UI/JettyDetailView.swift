@@ -10,7 +10,6 @@ import SwiftUI
 struct JettyDetailView: View {
     let record: JettyRecord
     @ObservedObject var model: JettyInspectorModel
-    @Binding var path: NavigationPath
     @EnvironmentObject private var toast: JettyToastCenter
 
     private var state: JettyModifierState {
@@ -29,87 +28,90 @@ struct JettyDetailView: View {
     // MARK: - Body
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 12) {
-                summaryCard
-                Text(JettyStrings.Detail.actions)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .padding(.top, 10)
+        List {
+            Section {
+                summary
+                allowRow
+            } footer: {
+                Text(JettyStrings.Detail.allowFootnote)
+            }
+
+            Section(JettyStrings.Detail.inspect) {
+                ForEach(JettyExchange.allCases, id: \.self) { exchange in
+                    JettyActionLink(
+                        destination: JettyPayloadViewContracts.Route(record: current, kind: exchange),
+                        title: exchange.payloadTitle,
+                        symbol: exchange.seeSymbol,
+                        tint: exchange == .request ? .blue : .teal
+                    )
+                }
+                JettyActionLink(
+                    destination: JettyHistoryViewContracts.Route(endpointKey: current.endpointKey, title: current.pathText),
+                    title: JettyStrings.History.title,
+                    symbol: JettyImages.Common.history,
+                    tint: .gray,
+                    detail: "\(model.history(for: current.endpointKey).count)"
+                )
+            }
+
+            Section(JettyStrings.Detail.change) {
                 JettyActionLink(
                     destination: JettyModifierViewContracts.Route(record: current, kind: .request),
                     title: JettyStrings.Modifier.requestTitle,
                     symbol: JettyImages.Detail.modifyRequest,
-                    detail: state.requestEnabled ? JettyStrings.Common.on : JettyStrings.Common.off
+                    tint: .orange,
+                    detail: state.requestEnabled ? JettyStrings.Common.on : JettyStrings.Common.off,
+                    isActive: state.requestEnabled
                 )
                 JettyActionLink(
                     destination: JettyModifierViewContracts.Route(record: current, kind: .response),
                     title: JettyStrings.Modifier.responseTitle,
                     symbol: JettyImages.Detail.modifyResponse,
-                    detail: state.responseDetail
+                    tint: .purple,
+                    detail: state.responseDetail,
+                    isActive: state.responseDelivers
                 )
                 JettyActionLink(
                     destination: JettyDelayViewContracts.Route(record: current),
                     title: JettyStrings.Delay.title,
                     symbol: JettyImages.Detail.delay,
-                    detail: model.delay(for: current.endpointKey).summary
+                    tint: .indigo,
+                    detail: delay.summary,
+                    isActive: delay.isActive
                 )
-                JettyActionLink(
-                    destination: JettyHistoryViewContracts.Route(endpointKey: current.endpointKey, title: current.pathText),
-                    title: JettyStrings.History.title,
-                    symbol: JettyImages.Common.history,
-                    detail: "\(model.history(for: current.endpointKey).count)"
-                )
+            }
+
+            Section(JettyStrings.Detail.copyAndShare) {
                 copyButton(.curl)
                 copyButton(.url)
-                ForEach(JettyExchange.allCases, id: \.self) { exchange in
-                    JettyActionLink(
-                        destination: JettyPayloadViewContracts.Route(record: current, kind: exchange),
-                        title: exchange.seeTitle,
-                        symbol: exchange.seeSymbol
-                    )
-                }
                 ForEach(JettyExchange.allCases, id: \.self) { exchange in
                     copyButton(.document(exchange))
                 }
                 ShareLink(item: JettyCurl.command(for: current)) {
-                    JettyIconRow(title: JettyStrings.Common.share, symbol: JettyImages.Common.share)
+                    JettyIconRow(title: JettyStrings.Detail.shareCurl, symbol: JettyImages.Common.share, tint: .green)
                 }
-                .buttonStyle(.plain)
             }
-            .padding(.horizontal, 16)
-            .padding(.top, 16)
-            .padding(.bottom, 28)
-            .frame(maxWidth: 680)
-            .frame(maxWidth: .infinity)
         }
+        .listStyle(.insetGrouped)
         .jettyScreen()
         .jettyNavigationTitle(JettyStrings.Detail.title)
-        .navigationBarBackButtonHidden(true)
-        .toolbar {
-            ToolbarItem(placement: .navigationBarLeading) {
-                Button {
-                    path = NavigationPath()
-                } label: {
-                    Image(systemName: JettyImages.Common.back)
-                        .fontWeight(.semibold)
-                }
-                .accessibilityLabel(JettyStrings.Common.back)
-            }
-        }
     }
 
     // MARK: - Subviews
 
+    private var delay: JettyDelay {
+        model.delay(for: current.endpointKey)
+    }
+
     private func copyButton(_ action: JettyCopyAction) -> some View {
-        JettyActionButton(title: action.title, symbol: action.symbol) {
+        JettyActionButton(title: action.title, symbol: action.symbol, tint: .gray) {
             action.perform(on: current, toast: toast)
         }
     }
 
-    private var summaryCard: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 8) {
+    private var summary: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 6) {
                 JettyBadge(title: current.method, color: JettyAppearance.methodColor(for: current.method))
                 JettyBadge(
                     title: liveCall?.statusText ?? current.statusText,
@@ -122,10 +124,10 @@ struct JettyDetailView: View {
                     )
                 }
                 if state.requestEnabled {
-                    JettyBadge(title: JettyStrings.Common.edited, color: .orange)
+                    JettyBadge(title: JettyStrings.Common.edited, color: JettyAppearance.markColor(for: .edited))
                 }
                 if state.responseDelivers {
-                    JettyBadge(title: JettyStrings.Common.mock, color: .purple)
+                    JettyBadge(title: JettyStrings.Common.mock, color: JettyAppearance.markColor(for: .mock))
                 }
                 Spacer(minLength: 0)
             }
@@ -135,19 +137,17 @@ struct JettyDetailView: View {
                 .font(.system(size: 12, design: .monospaced))
                 .foregroundStyle(.secondary)
                 .textSelection(.enabled)
-            Divider()
-                .padding(.top, 4)
-            HStack(alignment: .center, spacing: 12) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(JettyStrings.Common.allowRequest)
-                    Text(JettyStrings.Detail.allowFootnote)
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                }
-                Spacer(minLength: 8)
-                JettyAllowToggle(isOn: model.allowedBinding(for: current.endpointKey))
-            }
+            Text(current.date.formatted(date: .abbreviated, time: .standard))
+                .font(.caption)
+                .foregroundStyle(.tertiary)
         }
-        .jettyCard()
+        .padding(.vertical, 6)
+    }
+
+    private var allowRow: some View {
+        Toggle(isOn: model.allowedBinding(for: current.endpointKey)) {
+            Text(JettyStrings.Common.allowRequest)
+        }
+        .tint(.green)
     }
 }

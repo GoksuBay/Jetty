@@ -13,8 +13,6 @@ enum JettyImages {
 
     enum Common {
         static let close = "xmark"
-        static let back = "chevron.backward"
-        static let chevronRight = "chevron.right"
         static let chevronUp = "chevron.up"
         static let chevronDown = "chevron.down"
         static let search = "magnifyingglass"
@@ -29,12 +27,17 @@ enum JettyImages {
         static let copyFilled = "doc.on.doc.fill"
         static let share = "square.and.arrow.up"
         static let saved = "checkmark.circle.fill"
+        static let warning = "exclamationmark.triangle.fill"
+        static let blocked = "nosign"
     }
 
     // MARK: - List
 
     enum List {
         static let setup = "gearshape"
+        static let clear = "trash"
+        static let noMatches = "magnifyingglass"
+        static let noModified = "slider.horizontal.3"
     }
 
     // MARK: - Detail

@@ -51,6 +51,20 @@ final class JettyListViewModel: ObservableObject {
         return mode == .modified ? JettyStrings.List.noModified : JettyStrings.Common.noRequestsYet
     }
 
+    var emptyMessage: String {
+        if !query.trimmed.isEmpty {
+            return JettyStrings.List.noMatchesHint
+        }
+        return mode == .modified ? JettyStrings.List.noModifiedHint : JettyStrings.List.noRequestsHint
+    }
+
+    var emptySymbol: String {
+        if !query.trimmed.isEmpty {
+            return JettyImages.List.noMatches
+        }
+        return mode == .modified ? JettyImages.List.noModified : JettyImages.Common.network
+    }
+
     // MARK: - Private
     private func merged(calls: [JettyRecord], live: [JettyLiveCall]) -> [JettyListEntry] {
         let storedIDs = Set(calls.map(\.id))

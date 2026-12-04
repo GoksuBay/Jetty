@@ -19,7 +19,7 @@ struct JettyInspectorView: View {
         NavigationStack(path: $path) {
             JettyListView(model: model, path: $path)
                 .navigationDestination(for: JettyRecord.self) { record in
-                    JettyDetailView(record: record, model: model, path: $path)
+                    JettyDetailView(record: record, model: model)
                         .jettyCloseButton()
                 }
                 .navigationDestination(for: JettyPayloadViewContracts.Route.self) { route in
@@ -47,7 +47,7 @@ struct JettyInspectorView: View {
         .environmentObject(toast)
         .overlay(alignment: .bottom) {
             if let message = toast.message {
-                JettyToastBanner(message: message)
+                JettyToastBanner(toast: message)
                     .padding(.bottom, 24)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             }
@@ -120,10 +120,7 @@ struct JettyListView: View {
             listHeader
         }
         .toolbar {
-            ToolbarItem(placement: .cancellationAction) {
-                JettyCloseButton { dismiss() }
-            }
-            ToolbarItem(placement: .navigationBarTrailing) {
+            ToolbarItem(placement: .navigationBarLeading) {
                 Button {
                     path.append(JettySetupViewContracts.Route())
                 } label: {
@@ -131,11 +128,15 @@ struct JettyListView: View {
                 }
                 .accessibilityLabel(JettyStrings.List.setup)
             }
-            ToolbarItem(placement: .primaryAction) {
-                Button(JettyStrings.List.clear) {
+            ToolbarItemGroup(placement: .navigationBarTrailing) {
+                Button(role: .destructive) {
                     confirmClear = true
+                } label: {
+                    Image(systemName: JettyImages.List.clear)
                 }
+                .accessibilityLabel(JettyStrings.List.clear)
                 .disabled(model.records.isEmpty)
+                JettyCloseButton { dismiss() }
             }
         }
         .jettyDestructiveConfirm(
@@ -181,13 +182,15 @@ struct JettyListView: View {
 
     private var emptyState: some View {
         JettyEmptyState(
-            symbol: JettyImages.Common.network,
-            title: viewModel.emptyTitle
+            symbol: viewModel.emptySymbol,
+            title: viewModel.emptyTitle,
+            message: viewModel.emptyMessage
         )
     }
 
     private func row(_ entry: JettyListEntry) -> some View {
         let record = entry.record
+        let endpointBlocked = !showsEachCall && !model.isAllowed(record.endpointKey)
         return HStack(spacing: 12) {
             JettyPlainButton {
                 path.append(record)
@@ -203,11 +206,13 @@ struct JettyListView: View {
                         JettyRecordMeta(
                             record: record,
                             mark: mark(for: record),
-                            liveStatus: entry.liveStatus
+                            liveStatus: entry.liveStatus,
+                            endpointBlocked: endpointBlocked
                         )
                     }
                     Spacer(minLength: 0)
                 }
+                .opacity(endpointBlocked ? 0.6 : 1)
             }
             if viewModel.mode == .filtered {
                 JettyAllowToggle(isOn: model.allowedBinding(for: record.endpointKey))

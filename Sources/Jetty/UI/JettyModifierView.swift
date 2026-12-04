@@ -40,7 +40,9 @@ struct JettyModifierView: View {
                     }
                 }
                 if !model.isAllowed(viewModel.record.endpointKey) {
-                    JettyNote(text: JettyStrings.Modifier.blocked, color: .orange)
+                    JettyBlockedNote(text: JettyStrings.Modifier.blocked) {
+                        model.setAllowed(true, endpoint: viewModel.record.endpointKey)
+                    }
                 }
                 if viewModel.requestBlockedByMock {
                     JettyNote(text: JettyStrings.Modifier.mockOn, color: .orange)
@@ -78,11 +80,15 @@ struct JettyModifierView: View {
             JettyChipRow(titles: JettyModifierViewModel.methods, selected: viewModel.requestDraft.method.uppercased()) { method in
                 viewModel.selectMethod(method)
             }
-            TextField(JettyStrings.Modifier.method, text: $viewModel.requestDraft.method)
-                .jettyTyping()
-            TextField(JettyStrings.Modifier.url, text: $viewModel.requestDraft.url)
-                .jettyTyping()
-                .keyboardType(.URL)
+            labeledField(JettyStrings.Modifier.method) {
+                TextField(JettyStrings.Modifier.method, text: $viewModel.requestDraft.method)
+                    .jettyTyping()
+            }
+            labeledField(JettyStrings.Modifier.url) {
+                TextField(JettyStrings.Modifier.url, text: $viewModel.requestDraft.url)
+                    .jettyTyping()
+                    .keyboardType(.URL)
+            }
         }
         .jettyCardRows()
     }
@@ -133,10 +139,23 @@ struct JettyModifierView: View {
             JettyChipRow(titles: JettyModifierViewModel.statusCodes, selected: String(viewModel.responseDraft.statusCode)) { code in
                 viewModel.selectStatus(code)
             }
-            TextField(JettyStrings.Modifier.statusCode, text: viewModel.statusText)
-                .keyboardType(.numberPad)
+            labeledField(JettyStrings.Modifier.statusCode) {
+                TextField(JettyStrings.Modifier.statusCode, text: viewModel.statusText)
+                    .keyboardType(.numberPad)
+            }
         }
         .jettyCardRows()
+    }
+
+    private func labeledField<Field: View>(_ title: String, @ViewBuilder field: () -> Field) -> some View {
+        HStack(spacing: 12) {
+            Text(title)
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .frame(width: 96, alignment: .leading)
+            field()
+                .font(.system(.body, design: .monospaced))
+        }
     }
 
     private var headerSection: some View {

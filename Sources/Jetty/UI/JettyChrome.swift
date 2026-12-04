@@ -23,9 +23,30 @@ struct JettyBadge: View {
     }
 }
 
+struct JettyTag: View {
+    let title: String
+    let color: Color
+    var symbol: String?
+
+    var body: some View {
+        HStack(spacing: 3) {
+            if let symbol {
+                Image(systemName: symbol)
+            }
+            Text(title)
+        }
+        .font(.caption2.weight(.bold))
+        .foregroundStyle(color)
+        .padding(.horizontal, 6)
+        .padding(.vertical, 2)
+        .background(color.opacity(0.14), in: Capsule())
+    }
+}
+
 struct JettyEmptyState: View {
     let symbol: String
     let title: String
+    var message: String?
 
     var body: some View {
         VStack(spacing: 14) {
@@ -33,11 +54,17 @@ struct JettyEmptyState: View {
                 .font(.system(size: 26, weight: .semibold))
                 .foregroundStyle(.secondary)
                 .frame(width: 68, height: 68)
-                .background(.ultraThinMaterial, in: Circle())
-            Text(title)
-                .font(.subheadline.weight(.medium))
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
+                .background(Color(.tertiarySystemFill), in: Circle())
+            VStack(spacing: 6) {
+                Text(title)
+                    .font(.headline)
+                if let message {
+                    Text(message)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .multilineTextAlignment(.center)
         }
         .padding(.horizontal, 32)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -64,33 +91,54 @@ struct JettySearchField<Accessory: View>: View {
     }
 }
 
+/// Settings-style row: a filled icon tile, a title, and an optional value.
 struct JettyIconRow: View {
     let title: String
     let symbol: String
+    var tint: Color = .accentColor
     var detail: String?
+    /// Highlights the value, for example when a modifier is on.
+    var isActive = false
 
     var body: some View {
         HStack(spacing: 12) {
             Image(systemName: symbol)
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(Color.accentColor)
-                .frame(width: 32, height: 32)
-                .background(Color.accentColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(.white)
+                .frame(width: 29, height: 29)
+                .background(tint.gradient, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
             Text(title)
-                .font(.body.weight(.medium))
-            Spacer(minLength: 0)
+                .foregroundStyle(.primary)
+            Spacer(minLength: 8)
             if let detail {
                 Text(detail)
-                    .font(.subheadline.weight(.medium))
-                    .foregroundStyle(.secondary)
+                    .font(.subheadline.weight(isActive ? .semibold : .regular))
+                    .foregroundStyle(isActive ? AnyShapeStyle(Color.green) : AnyShapeStyle(.secondary))
+                    .lineLimit(1)
             }
-            Image(systemName: JettyImages.Common.chevronRight)
-                .font(.caption.weight(.bold))
-                .foregroundStyle(.quaternary)
         }
-        .padding(14)
-        .foregroundStyle(.primary)
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .padding(.vertical, 2)
+    }
+}
+
+struct JettyBlockedNote: View {
+    let text: String
+    let allow: () -> Void
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: JettyImages.Common.blocked)
+                .font(.body.weight(.semibold))
+                .foregroundStyle(.orange)
+            Text(text)
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+            Spacer(minLength: 8)
+            Button(JettyStrings.Common.allowEndpoint, action: allow)
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+                .tint(.green)
+        }
     }
 }
 
@@ -133,24 +181,34 @@ struct JettyRecordMeta: View {
     var mark: JettyModification = .none
     /// Set while the call has not finished. Replaces the status and hides the duration.
     var liveStatus: String? = nil
+    /// The endpoint is blocked now, even if this call was sent.
+    var endpointBlocked = false
 
     var body: some View {
-        let separator = JettyStrings.Common.separator
         let time = record.date.formatted(date: .omitted, time: .standard)
         let color = liveStatus == nil ? JettyAppearance.statusColor(for: record) : JettyAppearance.liveColor
         let showsDuration = liveStatus == nil && !record.blocked
-        return HStack(spacing: 0) {
-            Text(liveStatus ?? record.statusText)
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(color)
+        return HStack(spacing: 6) {
+            HStack(spacing: 4) {
+                Circle()
+                    .fill(color)
+                    .frame(width: 6, height: 6)
+                Text(liveStatus ?? record.statusText)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(color)
+            }
             if showsDuration {
-                Text((mark.title.map { separator + $0 } ?? "") + separator)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
                 durationBadge
             }
-            Text(separator + time)
-                .font(.caption)
+            if let title = mark.title {
+                JettyTag(title: title, color: JettyAppearance.markColor(for: mark))
+            }
+            if endpointBlocked && !record.blocked {
+                JettyTag(title: JettyStrings.Common.blocked, color: .orange, symbol: JettyImages.Common.blocked)
+            }
+            Spacer(minLength: 4)
+            Text(time)
+                .font(.caption.monospacedDigit())
                 .foregroundStyle(.secondary)
         }
         .lineLimit(1)
@@ -159,11 +217,11 @@ struct JettyRecordMeta: View {
     private var durationBadge: some View {
         let color = JettyAppearance.durationColor(for: record.duration)
         return Text(record.formattedDuration)
-            .font(.caption.weight(.semibold))
+            .font(.caption2.weight(.bold).monospacedDigit())
             .foregroundStyle(color)
             .padding(.horizontal, 6)
             .padding(.vertical, 2)
-            .background(color.opacity(0.16), in: Capsule())
+            .background(color.opacity(0.14), in: Capsule())
     }
 }
 
@@ -281,27 +339,27 @@ struct JettyActionLink<Destination: Hashable>: View {
     let destination: Destination
     let title: String
     let symbol: String
+    var tint: Color = .accentColor
     var detail: String?
+    var isActive = false
 
     var body: some View {
         NavigationLink(value: destination) {
-            JettyIconRow(title: title, symbol: symbol, detail: detail)
+            JettyIconRow(title: title, symbol: symbol, tint: tint, detail: detail, isActive: isActive)
         }
-        .buttonStyle(.plain)
     }
 }
 
 struct JettyActionButton: View {
     let title: String
     let symbol: String
-    var detail: String?
+    var tint: Color = .accentColor
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            JettyIconRow(title: title, symbol: symbol, detail: detail)
+            JettyIconRow(title: title, symbol: symbol, tint: tint)
         }
-        .buttonStyle(.plain)
     }
 }
 
@@ -319,16 +377,23 @@ struct JettyPlainButton<Label: View>: View {
 }
 
 struct JettyToastBanner: View {
-    let message: String
+    let toast: JettyToast
 
     var body: some View {
-        Label(message, systemImage: JettyImages.Common.saved)
-            .font(.subheadline.weight(.medium))
-            .foregroundStyle(.primary)
-            .padding(.horizontal, 16)
-            .padding(.vertical, 12)
-            .background(.regularMaterial, in: Capsule())
-            .shadow(color: .black.opacity(0.12), radius: 16, y: 6)
+        let isWarning = toast.style == .warning
+        return Label {
+            Text(toast.text)
+                .foregroundStyle(.primary)
+        } icon: {
+            Image(systemName: isWarning ? JettyImages.Common.warning : JettyImages.Common.saved)
+                .foregroundStyle(isWarning ? Color.orange : Color.green)
+        }
+        .font(.subheadline.weight(.medium))
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
+        .background(.regularMaterial, in: Capsule())
+        .shadow(color: .black.opacity(0.12), radius: 16, y: 6)
+        .padding(.horizontal, 24)
     }
 }
 

@@ -61,7 +61,7 @@ Jetty has no third-party dependencies.
 ### 🌐 Network Inspector
 
 - **HTTP monitoring:** Captures `URLSession` requests and responses.
-- **Filtered, All, and Modified:** Filtered, the default view, shows one row per endpoint. All shows every stored call. Modified shows calls that were blocked or returned as a mock.
+- **Endpoints, All, and Modified:** Endpoints, the default view, shows one row per endpoint and dims the ones that are blocked. All shows every stored call. Modified shows calls that were blocked or returned as a mock.
 - **Live progress:** A running call reads **Sending**. When the response includes a `Content-Length`, the row shows the percentage received.
 - **Duration:** Gray under 500 ms, orange from 500 ms to 2 s, and red at 2 s or longer.
 - **Readable payloads:** JSON is pretty-printed and colored, and headers use their own colors. Binary bodies appear as their size.
@@ -129,7 +129,7 @@ Add Jetty to the dependencies in your `Package.swift`:
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/GoksuBay/Jetty.git", from: "0.0.1")
+    .package(url: "https://github.com/GoksuBay/Jetty.git", from: "0.0.2")
 ]
 ```
 
@@ -144,7 +144,7 @@ Then add the product to your target:
 )
 ```
 
-In Xcode, choose **File › Add Package Dependencies…**, enter the repository URL, and choose **Up to Next Major Version** starting at `0.0.1`:
+In Xcode, choose **File › Add Package Dependencies…**, enter the repository URL, and choose **Up to Next Major Version** starting at `0.0.2`:
 
 ```text
 https://github.com/GoksuBay/Jetty.git

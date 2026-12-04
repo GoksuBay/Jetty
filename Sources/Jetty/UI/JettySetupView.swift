@@ -41,7 +41,7 @@ struct JettySetupView: View {
             get: { viewModel.settings[keyPath: keyPath] },
             set: { value in
                 if let message = viewModel.apply({ $0[keyPath: keyPath] = value }) {
-                    toast.show(message)
+                    toast.show(message, style: .warning)
                 }
             }
         )
