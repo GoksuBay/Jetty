@@ -56,6 +56,24 @@ Jetty records every call on the device and opens an inspector above the app's in
 
 Jetty has no third-party dependencies.
 
+<table align="center">
+  <tr>
+    <td align="center"><img src="Images/demo.gif" alt="Opening a call, editing its response, and reading the body" width="250"/></td>
+    <td align="center"><img src="Images/list-endpoints.png" alt="Endpoints view with one row per endpoint" width="250"/></td>
+    <td align="center"><img src="Images/list-all.png" alt="All view with every stored call" width="250"/></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="Images/list-modified.png" alt="Modified view with mocked calls" width="250"/></td>
+    <td align="center"><img src="Images/list-blocked.png" alt="A blocked endpoint, dimmed and tagged" width="250"/></td>
+    <td align="center"><img src="Images/details.png" alt="Details of a blocked call" width="250"/></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="Images/details-actions.png" alt="Change behavior and Copy and share actions" width="250"/></td>
+    <td align="center"><img src="Images/response.png" alt="Response headers and a colored JSON body" width="250"/></td>
+    <td align="center"><img src="Images/modify-response.png" alt="Modify Response with status, parameter, and headers" width="250"/></td>
+  </tr>
+</table>
+
 ## Features
 
 ### 🌐 Network Inspector
@@ -71,20 +89,12 @@ Jetty has no third-party dependencies.
 - **Modifier marks:** Rows are marked **Edited** or **Mock** when a modifier is on for that endpoint.
 - **History:** Lists every stored call for one endpoint. Swipe to delete a call, or clear the endpoint's history.
 
-<p align="center">
-  <img src="Images/network-inspector.gif" alt="Opening the inspector, filtering calls, and reading a request" width="280"/>
-</p>
-
 ### 🚫 Blocking
 
 - **Per endpoint:** Each endpoint has its own switch. All switches are on by default.
 - **Offline failure:** When a switch is off, the call is not sent and fails with `URLError.notConnectedToInternet`.
 - **One value:** **Only this parameter** is on Modify Response and starts off. Turn it on and edit the value to block that value alone. `product/456` can fail while `product/123` is still sent.
 - **Priority:** A block takes precedence over a request modifier, a response mock, and a delay.
-
-<p align="center">
-  <img src="Images/blocking.gif" alt="Turning an endpoint off so the next call fails" width="280"/>
-</p>
 
 ### ✏️ Modifiers
 
@@ -98,20 +108,12 @@ Jetty has no third-party dependencies.
 - **Reset response:** Restores the captured headers and body. The switch, status code, and parameter rules are kept.
 - **Automatic saving:** Changes are saved shortly after you stop typing and when you leave the screen. There is no Save button.
 
-<p align="center">
-  <img src="Images/modifiers.gif" alt="Modifying a response, including its status code" width="280"/>
-</p>
-
 ### ⏱️ Delay and Timeout
 
 - **Start late:** Holds a call for 1 to 30 seconds before sending it. A mocked response waits for the same amount of time.
 - **Timeout:** Fails the call with `URLError.timedOut` after 1 to 60 seconds, counted from the start of the call.
 - **Slow down:** Delivers the body 20%, 50%, or 80% slower.
 - **Live updates:** A new timeout or slowdown also applies to a call that is already running. Turning the slowdown off delivers the remaining bytes immediately.
-
-<p align="center">
-  <img src="Images/delay.gif" alt="Holding a call, timing it out, and slowing the response" width="280"/>
-</p>
 
 ### 🚪 Opening the Inspector
 
@@ -129,7 +131,7 @@ Add Jetty to the dependencies in your `Package.swift`:
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/GoksuBay/Jetty.git", from: "0.0.2")
+    .package(url: "https://github.com/GoksuBay/Jetty.git", from: "0.1.0")
 ]
 ```
 
@@ -144,7 +146,7 @@ Then add the product to your target:
 )
 ```
 
-In Xcode, choose **File › Add Package Dependencies…**, enter the repository URL, and choose **Up to Next Major Version** starting at `0.0.2`:
+In Xcode, choose **File › Add Package Dependencies…**, enter the repository URL, and choose **Up to Next Major Version** starting at `0.1.0`:
 
 ```text
 https://github.com/GoksuBay/Jetty.git

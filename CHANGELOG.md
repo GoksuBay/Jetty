@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-09
+
 ### Added
 
 - **Only this parameter** is on Modify Response and starts off. Turning it on limits a block or a response mock to the values in the bordered fields. Other values of that endpoint are sent.
@@ -36,6 +38,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Floating button, shake, and repeated-tap triggers for opening the inspector.
 - Endpoint grouping with optional route templates.
 
-[Unreleased]: https://github.com/GoksuBay/Jetty/compare/0.0.2...HEAD
+[Unreleased]: https://github.com/GoksuBay/Jetty/compare/0.1.0...HEAD
+[0.1.0]: https://github.com/GoksuBay/Jetty/compare/0.0.2...0.1.0
 [0.0.2]: https://github.com/GoksuBay/Jetty/compare/0.0.1...0.0.2
 [0.0.1]: https://github.com/GoksuBay/Jetty/releases/tag/0.0.1
